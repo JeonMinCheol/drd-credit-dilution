@@ -1,0 +1,64 @@
+--- a/baselines/MAPPO/mappo_rnn_smax.py	2026-11-27 16:33:04.096709035 +0000
++++ b/baselines/MAPPO/mappo_rnn_smax.py	2026-11-27 16:33:20.604688991 +0000
+@@ -201,6 +201,34 @@
+         else config["CLIP_EPS"]
+     )
+ 
++    # Observation corrections (supplementary Sec. S1). SMAX does not bound the weapon cooldown below (it keeps falling while a
++    # unit does not attack), and last_targeted is a raw action index.
++    # Actor input: clip every weapon-cooldown column to [0, 2] and divide by 2; divide other units' last_targeted by the
++    # number of actions.
++    F_u, F_own = len(env.unit_features), len(env.own_features)
++    n_other = env.num_allies + env.num_enemies - 1
++    obs_cd_cols = jnp.concatenate([jnp.arange(n_other) * F_u + env.unit_features.index("weapon_cooldown"),
++                                   jnp.array([n_other * F_u + env.own_features.index("weapon_cooldown")])])
++    obs_tgt_cols = jnp.arange(n_other) * F_u + env.unit_features.index("last_targeted")
++    obs_tgt_scale = 1.0 / (env.num_movement_actions + max(env.num_allies, env.num_enemies))
++
++    def obs_norm(o):
++        o = o.at[..., obs_cd_cols].set(jnp.clip(o[..., obs_cd_cols], 0.0, 2.0) / 2.0)
++        return o.at[..., obs_tgt_cols].multiply(obs_tgt_scale)
++
++    # Critic input (world state; a one-hot agent id, if appended, is left as is): the same cooldown clip, positions divided by
++    # the map size, unit-type integers divided by (unit_type_bits - 1).
++    n_units = env.state_size // (F_own + 2)
++    unit_scale = np.ones(F_own, np.float32)
++    unit_scale[1], unit_scale[2] = 1.0 / env.map_width, 1.0 / env.map_height
++    ws_scale = jnp.asarray(np.concatenate([np.tile(unit_scale, n_units), np.ones(n_units, np.float32),
++                                           np.full(n_units, 1.0 / (env.unit_type_bits - 1), np.float32)]))
++    ws_cd_cols = jnp.arange(n_units) * F_own + env.own_features.index("weapon_cooldown")
++
++    def ws_norm(ws):
++        ws = ws.at[..., ws_cd_cols].set(jnp.clip(ws[..., ws_cd_cols], 0.0, 2.0) / 2.0)
++        return ws.at[..., :ws_scale.shape[0]].multiply(ws_scale)
++
+     env = SMAXWorldStateWrapper(env, config["OBS_WITH_AGENT_ID"])
+     env = SMAXLogWrapper(env)
+ 
+@@ -281,7 +309,7 @@
+                 avail_actions = jax.lax.stop_gradient(
+                     batchify(avail_actions, env.agents, config["NUM_ACTORS"])
+                 )
+-                obs_batch = batchify(last_obs, env.agents, config["NUM_ACTORS"])
++                obs_batch = obs_norm(batchify(last_obs, env.agents, config["NUM_ACTORS"]))
+                 ac_in = (
+                     obs_batch[np.newaxis, :],
+                     last_done[np.newaxis, :],
+@@ -300,7 +328,7 @@
+                 # output of wrapper is (num_envs, num_agents, world_state_size)
+                 # swap axes to (num_agents, num_envs, world_state_size) before reshaping to (num_actors, world_state_size)
+                 world_state = last_obs["world_state"].swapaxes(0,1)  
+-                world_state = world_state.reshape((config["NUM_ACTORS"],-1))
++                world_state = ws_norm(world_state.reshape((config["NUM_ACTORS"],-1)))
+                 
+                 cr_in = (
+                     world_state[None, :],
+@@ -340,7 +368,7 @@
+             train_states, env_state, last_obs, last_done, hstates, rng = runner_state
+             
+             last_world_state = last_obs["world_state"].swapaxes(0,1)
+-            last_world_state = last_world_state.reshape((config["NUM_ACTORS"],-1))
++            last_world_state = ws_norm(last_world_state.reshape((config["NUM_ACTORS"],-1)))
+             
+             cr_in = (
+                 last_world_state[None, :],

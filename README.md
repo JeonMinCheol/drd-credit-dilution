@@ -1,0 +1,173 @@
+# Credit Dilution and Reward Decomposition in Parameter-Shared Policy Gradients: code
+
+Code for DRD (dilution-aware reward decomposition), accompanying the manuscript of the same title submitted to Knowledge-Based Systems. It uses JAX with JaxMARL v0.0.7 (SMAX, MPE spread)
+and Jumanji (Level-Based Foraging, LBF).
+
+**Flag name.** The trainers select DRD with the flag `--lrd`, an earlier name of the method, together with the weight flags
+below. Names that contain `lrd` or `LRD` in the code and in result files (for example `lrd_gae`, the "DRD GAE" of the paper)
+refer to DRD.
+
+Section, table and figure names below are those of the manuscript and its supplementary material; numbers are given for
+convenience.
+
+## Setup
+- Python 3.10+, `jax` (GPU build), `flax`, `optax`, `distrax`, `chex`, `numpy`, `scipy`, `pyyaml`, `matplotlib`, and `wandb`,
+  `hydra-core`, `omegaconf` (imported by the JaxMARL MAPPO code; logging is disabled in the configs).
+- `jaxmarl==0.0.7`, and `jumanji` on `PYTHONPATH` for LBF.
+- `patches/jaxmarl-v0.0.7_mappo_rnn_smax_obs.diff` applies our SMAX observation corrections (Supplementary Section S1,
+  "Implementation details", paragraph "Observation corrections") to JaxMARL's own `baselines/MAPPO/mappo_rnn_smax.py`
+  (`patch -p1` from the JaxMARL root). Our trainer already contains them (`--fix obs ws` and the default `--cond actnorm`).
+- `XLA_PYTHON_CLIENT_PREALLOCATE=false` is recommended. Runs with 512 environments may add `--mb-gather --micro 2`
+  (the same updates with less memory).
+
+Run SMAX scripts from `runs/smax` and MPE/LBF scripts from `runs/mpe`; results go to `results/` there. Each process trains the
+seeds given by `--seeds` in parallel.
+
+## DRD (Section 5 "Method", Algorithm 1)
+- `--lrd`: the reward model $d_\phi(o_i,a_i)$, shared by all agents and refitted to the team reward at every update.
+- `--rm-replace`: the per-agent reward of Eq. (2), $r^i_t=(1-\beta)\,r_t+\beta N d^i_t$.
+- `--rm-beta 1 --rm-tfrac 0.25`: the weight of Eq. (4), $\beta=\min\{1,\tfrac43(1-p)\}$ (1 for the first quarter of training,
+  then linear to 0). `--rm-tfrac U0` starts the decay at the fraction U0 of training; without `--rm-tfrac`, $\beta=1$ throughout.
+- SMAX also uses `--rm-norm --rm-steps 128` (128 Adam steps per update); MPE and LBF use the default 32. LBF adds
+  `--rm-feat bin`, the relational input of Section 6.1 "Setup" (distance bins and levels).
+
+The final DRD runs, for example at 20 SMAX units and 24 MPE or LBF agents:
+```
+python dyn_smax.py --map smacv2_20_units --seeds 0 --steps 1e7 --fix obs ws --diag \
+    --lrd --rm-norm --rm-steps 128 --rm-beta 1 --rm-tfrac 0.25 --rm-replace --out results/fin_20u_s0.json
+python run_mpe.py --n 24 --seeds 0 1 2 3 --lrd --rm-beta 1 --rm-tfrac 0.25 --rm-replace --out results/fin_mpe24_s0.json
+python run_mpe.py --env lbf --n 24 --seeds 0 --steps 1e7 --envs 128 --lbf-reward-scale 100 \
+    --lrd --rm-feat bin --rm-beta 1 --rm-tfrac 0.25 --rm-replace --cf-diag --out results/fin_lbf24_s0.json
+```
+`--cf-diag` only logs the simulator's counterfactual credit next to the learned one. The SMAX runs also passed
+`--ckpt-every 152`, which only saves actor checkpoints.
+
+## Main results (Section 6.2 "Experimental results")
+Table 3 (final scores on every benchmark), Fig. 2 (comparison with credit-assignment methods as the team grows), Fig. 3 (training
+curves at the largest team), Fig. 4 (training as the team grows) and Supplementary Tables S4 to S9. Seeds 0 to 7; SMAX with
+N = 5, 10, 20, 30 units, MPE spread with N = 3, 6, 12, 24, 32 agents, LBF with N = 8, 16, 24, 32 agents. Each command is the
+base command of its benchmark followed by the method's flags:
+
+- SMAX: `python dyn_smax.py --map smacv2_{N}_units --seeds S --steps 1e7 --fix obs ws --diag ... --out results/<name>.json`
+- MPE spread: `python run_mpe.py --n N --seeds S ... --out results/<name>.json`
+- LBF: `python run_mpe.py --env lbf --n N --seeds S --steps 1e7 --envs 128 --lbf-reward-scale 100 ... --out results/<name>.json`
+
+| Method | SMAX | MPE spread | LBF |
+|---|---|---|---|
+| Team reward | (none) | (none) | (none) |
+| DRD | `--lrd --rm-norm --rm-steps 128 --rm-beta 1 --rm-tfrac 0.25 --rm-replace` | `--lrd --rm-beta 1 --rm-tfrac 0.25 --rm-replace` | `--lrd --rm-feat bin --rm-beta 1 --rm-tfrac 0.25 --rm-replace --cf-diag` |
+| STAS (our per-step adaptation) | `--shapley --rm-norm --rm-steps 128 --rm-stas-layers 1` | `--lrd --rm-base stas --rm-stas-layers 1 --rm-norm` | `--lrd --rm-base stas --rm-stas-layers 1 --rm-feat bin --cf-diag` |
+| GPAE | `--credit gpae` | `--gpae` | `--gpae` |
+| LIDR | `--lidr --rm-norm --rm-steps 128` | `--lrd --rm-base lidr --rm-norm` | `--lrd --rm-base lidr --rm-feat bin --cf-diag` |
+| Dr.Reinforce | `--dr --rm-norm --rm-steps 128` | `--lrd --rm-base dr --rm-norm` | `--lrd --rm-base dr --rm-feat bin --cf-diag` |
+| PRD-MAPPO-shared | `--prd --prd-scale` | `--prd --prd-scale` | `--prd --prd-scale` |
+| Individual reward (reference) | `--oracle --oracle-refined` | | `--oracle` |
+
+In `run_mpe.py`, `--rm-base` gives each agent the baseline's reward instead of DRD's; it needs `--lrd` only to switch on the
+reward-model code. LBF reward models always use the normalized objective. The baselines are described in Supplementary
+Section S3 "Baseline implementations".
+
+## Further training runs
+- Maps with fixed unit types (Table 4): the SMAX team-reward and DRD commands with `--map 3m`, `8m`, `10m_vs_11m`, `25m` or
+  `27m_vs_30m`. "Without decay" is the DRD command without `--rm-tfrac 0.25`.
+- Ablations (Section 6.4 "Ablations", Table 7; SMAX 20 units, LBF and MPE spread with 24 agents): the DRD command plus
+  `--rm-actcenter` (own-action part only), `--rm-stateonly` (state part only) or `--rm-pbstate` (own-action part + state
+  shaping). IPPO critic: the team-reward or DRD command plus `--critic-input local` (SMAX) or `--critic-local` (MPE, LBF).
+- Decay start (Fig. 7): seeds 8 to 11 on `smacv2_20_units`, `27m_vs_30m`, and LBF and MPE spread with 24 agents; the DRD
+  command with `--rm-tfrac U0` for U0 = 0, 0.25, 0.5, 0.75, or without `--rm-tfrac` (start 1, no decay), and the team reward
+  on the same seeds.
+- LBF input controls (Supplementary Table S10): DRD with absolute coordinates is the LBF DRD command without `--rm-feat bin`;
+  the team reward with the relational input in the critic adds `--critic-feat bin` to the team-reward command.
+- Other settings for the team reward (Supplementary Section S1): `--value-norm --ent 0.01`, or `--official-hp` (networks and
+  PPO settings of the official GPAE code).
+
+## Diagnosis on frozen actors
+Section 4 "Diagnosis of the Team-Reward Signal" (Table 2), Section 6.3 "Analysis" (Table 5, Fig. 5, Table 6) and Supplementary
+Section S2 "Diagnosis details" (Table S3).
+
+**Table 2a** (SMAX 20 units, team reward, seeds 0 to 7): 512 environments with `--envs 512 --steps 4e7` (the same number of
+updates as 128 environments); the restricted rows add `--actor-frac 0.25` or `--critic-frac 0.25`; the individual reward is
+`--oracle --oracle-refined` and the shuffled row `--oracle-shuffle`.
+
+**Frozen team-reward actors.** Checkpoints c1, c2, c3 (5M, 7.5M, 10M steps) are saved to
+`results/params/<out stem>_s<seed>_c<i>.msgpack`:
+```
+python dyn_smax.py --map smacv2_{N}_units --seeds 0 1 --steps 1e7 --fix obs ws --diag --ckpt-every 152 --out results/q_ckteam{N}.json
+python dyn_smax.py --map smacv2_{N}_units --seeds S --steps 1e7 --fix obs ws --diag --ckpt-every 152 --out results/q_ckteamB{N}_s{S}.json   # S = 2, 3
+python dyn_smax.py --map smacv2_20_units --seeds S --steps 1e7 --fix obs ws --diag --ckpt-every 152 --ckpt-full \
+    --out results/q_fullteam20_s{S}.json   # S = 0, 1; also saves the critic and optimizer state
+```
+
+**Table 2b** (variance shares), for S = 0, 1 and C = 1, 3; `paper/scripts/paper_numbers.py` prints the shares:
+```
+python mirage_smax.py --map smacv2_{N}_units --params results/params/q_ckteam{N}_s{S}_c{C}.msgpack --envs 64 \
+    --out results/mirage_q_ckteam{N}_s{S}_c{C}_e64.json
+```
+
+`gref_smax.py` computes the group gradients of team GAE and DRD GAE and the simulator reference gradient; `--rep` gives DRD
+GAE the reward of Eq. (2) at $\beta=1$. Common flags, written `<common>` below:
+`--m 16 --groups 16 --chunks 32 --stride 4 --K 8 --tail 100 --disc both --fast-gae --block-envs 16384 --seed 0 --boot 0 --agent-var --rep`.
+
+**SNR** (Table 5, Supplementary Table S3, Fig. 1b), for the 4 actors x 3 checkpoints at each of 5, 10 and 20 units, with
+`<actor>` = `q_ckteam{N}_s{0,1}` (tag `team{N}_s{0,1}`) or `q_ckteamB{N}_s{S}_s{S}` (tag `teamB{N}_s{S}`):
+```
+python gref_smax.py --map smacv2_{N}_units --params results/params/<actor>_c{C}.msgpack <common> --ref-chunks 4 \
+    --gram-out results/gram_av_<tag>_c{C}_rep.npz --out results/gref_av_<tag>_c{C}_rep.json
+cd ../.. && REP=1 python paper/scripts/agent_var_ci.py     # -> paper/generated/agent_var_ci_rep.json
+python -c "import json,csv; d=json.load(open('paper/generated/agent_var_ci_rep.json')); w=csv.writer(open('paper_kbs/figdata/panel_a_snr_raw.csv','w')); w.writerow(['N','actor','checkpoint','discount','signal','snr','snr_lo','snr_hi']); [w.writerow(k.split('|')+[v['snr']]+v['snr_ci']) for k,v in d.items() if k.count('|')==4]"
+```
+
+**Alignment** (Fig. 5; actors 1 and 2 are `q_ckteam20_s{0,1}`, actors 3 and 4 `q_fullteam20_s{0,1}`) and **full PPO update**
+(Table 6; actors 3 and 4), for S = 0, 1 and C = 1, 2, 3:
+```
+python gref_smax.py --map smacv2_20_units --params results/params/q_ckteam20_s{S}_c{C}.msgpack <common> --ref-chunks 182 \
+    --save-ref results/ref_team20_s{S}_c{C}.npz --gram-out results/gram_team20_s{S}_c{C}_dual_rep.npz \
+    --out results/gref_team20_s{S}_c{C}_dual_rep.json
+python diag_reduce.py results/gram_team20_s{S}_c{C}_dual_rep
+python gref_smax.py --map smacv2_20_units --state results/params/q_fullteam20_s{S}_s{S}_c{C}_state.msgpack <common> \
+    --ref-chunks 182 --dtheta 64 --dtheta-eval 512 --gram-out results/gram_fullteam20_s{S}_c{C}_dual_rep.npz \
+    --out results/gref_fullteam20_s{S}_c{C}_dual_rep.json
+python diag_reduce.py results/gram_fullteam20_s{S}_c{C}_dual_rep --dtheta results/gref_fullteam20_s{S}_c{C}_dual_rep_dtheta.npz
+```
+`diag_reduce.py` runs `gram_analysis.py` (alignment with chunk-bootstrap intervals) and keeps the small arrays of the update
+replay (`--dtheta 64` gives 128 batches of 128 environments).
+
+## Reward models and the fitted split
+- Fig. 6 (reward models) and Supplementary Table S2 (cost): $R^2$ and the correlation with each agent's damage are logged during
+  training (`diag_rm_r2`, `diag_rm_corr`, averaged over the last quarter). Time per update:
+  `python rev_rm_cost_stas.py --out results/rev_rm_cost_stas_64.json` (DRD and STAS timed in one process on one GPU).
+  Parameter counts: `JAX_PLATFORMS=cpu python rev_rm_params.py --out results/rev_rm_params.json`.
+- Own-action part of the fitted split (Supplementary Table S11): collect batches of each 10M-step team-reward actor (actors
+  0 to 3 as above; actors 4 to 7 are further runs of the `q_ckteamB` command with `--out results/rev_ckteam{N}_s{S}.json`) and
+  refit DRD's reward model offline on actor a, evaluated on actor a+1, for the pairs (0,1), (2,3), (4,5), (6,7):
+  ```
+  python rev1127_collect_pi.py --map smacv2_{N}_units --params results/params/<actor>_c3.msgpack --envs 48 --seed S \
+      --out results/rev_pi/rev_pi_<actor>_c3.npz
+  python rev1127_ident_fit.py --train results/rev_pi/rev_pi_<actor a>_c3.npz --test results/rev_pi/rev_pi_<actor a+1>_c3.npz \
+      --out results/rev_ident_team{N}_p{a}{a+1}.json
+  ```
+  The own-action share column comes from a second fit with `--skip lidr dr g` (output suffix `_rep`); the first pair is named
+  `rev_ident_team{N}.json`.
+
+## Tables and figures
+The scripts in `paper_kbs/scripts` read `runs/{smax,mpe}/results` and write to `paper_kbs/figures` and
+`paper_kbs/floats`. Create these folders, or unpack the LaTeX source of the manuscript there: `kbs_fill_b1.py` and
+`kbs_tab_update_rep.py` rewrite cells of the existing table files.
+
+| Script | Output |
+|---|---|
+| `kbs_tab_main.py` | Table 3 (final scores on every benchmark) |
+| `kbs_fig_tables.py` | Fig. 2 (comparison with credit-assignment methods as the team grows), Fig. 6 (reward models) |
+| `kbs_fig_curves.py` | Fig. 3 (training curves at the largest team) |
+| `kbs_fig_scale.py` | Fig. 4 (training as the team grows), Supplementary Table S9 (training needed to reach the team reward's final score) |
+| `kbs_fill_b1.py` | Table 4 (maps with fixed unit types), Table 7 (ablations), Supplementary Tables S2 ($R^2$ and correlation), S4 (other credit methods), S5 (SMAX), S6 (MPE spread) |
+| `kbs_tab_lbf.py` | Supplementary Table S7 (LBF) |
+| `kbs_tab_largest.py` | Supplementary Table S8 (lead at the largest team) |
+| `kbs_tab_lbfctrl.py` | Supplementary Table S10 (input controls in LBF) |
+| `kbs_tab_ident.py` | Supplementary Table S11 (own-action part of the split) |
+| `kbs_tab_snr.py`, `kbs_snr_actor.py`, `kbs_snr_matched.py` | Table 5 (SNR), Supplementary Table S3 (SNR of every actor) and the SNR slopes, matched win rate (Supplementary Section S2) |
+| `kbs_fig1.py` | Fig. 1 (reads `paper_kbs/figdata/fig1_smax_per_seed.json`, written by `kbs_final_numbers.py`, and the SNR file above) |
+| `kbs_fig_align.py`, `kbs_tab_update_rep.py` | Fig. 5 (alignment gain), Table 6 (full PPO update) |
+| `kbs_fig_sens.py`, `kbs_tab_sens.py` | Fig. 7 (decay start) and its values |
+| `kbs_final_numbers.py`, `kbs_fin_summary.py` | paired differences quoted in the text |
+| `paper/scripts/paper_numbers.py` | Table 2 (batch-control intervals and variance shares) |
