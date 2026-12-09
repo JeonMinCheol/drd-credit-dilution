@@ -14,6 +14,7 @@ convenience.
 - Python 3.10+, `jax` (GPU build), `flax`, `optax`, `distrax`, `chex`, `numpy`, `scipy`, `pyyaml`, `matplotlib`, and `wandb`,
   `hydra-core`, `omegaconf` (imported by the JaxMARL MAPPO code; logging is disabled in the configs).
 - `jaxmarl==0.0.7`, and `jumanji` on `PYTHONPATH` for LBF.
+- The reported runs used `jax` 0.6.2, `flax` 0.10.7, `optax` 0.2.9, `jaxmarl` 0.0.7 and `jumanji` 1.1.2.
 - `patches/jaxmarl-v0.0.7_mappo_rnn_smax_obs.diff` applies our SMAX observation corrections (Supplementary Section S1,
   "Implementation details", paragraph "Observation corrections") to JaxMARL's own `baselines/MAPPO/mappo_rnn_smax.py`
   (`patch -p1` from the JaxMARL root). Our trainer already contains them (`--fix obs ws` and the default `--cond actnorm`).
