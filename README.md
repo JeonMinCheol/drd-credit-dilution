@@ -24,6 +24,13 @@ convenience.
 Run SMAX scripts from `runs/smax` and MPE/LBF scripts from `runs/mpe`; results go to `results/` there. Each process trains the
 seeds given by `--seeds` in parallel.
 
+## Training logs and saved actors
+The Zenodo record of this code also holds `drd-credit-dilution-results-v1.1.zip`: the training logs, the gradient Gram
+matrices of the diagnosis and the frozen actors that the scripts below read (2,066 files). Unzip it at the repository root;
+it fills `runs/smax/results` (with `results/params`) and `runs/mpe/results`. With it, every table and figure is rebuilt on a
+CPU, from `REP=1 python paper/scripts/agent_var_ci.py` in "Diagnosis on frozen actors" on; the training and diagnosis
+commands are needed only to produce these files again.
+
 ## DRD (Section 5 "Method", Algorithm 1)
 - `--lrd`: the reward model $d_\phi(o_i,a_i)$, shared by all agents and refitted to the team reward at every update.
 - `--rm-replace`: the per-agent reward of Eq. (2), $r^i_t=(1-\beta)\,r_t+\beta N d^i_t$.
@@ -116,7 +123,7 @@ python dyn_smax.py --map smacv2_20_units --seeds S --steps 1e7 --fix obs ws --di
     --out results/q_fullteam20_s{S}.json   # S = 0, 1; also saves the critic and optimizer state
 ```
 
-**Table 2b** (variance shares), for S = 0, 1 and C = 1, 3; `paper/scripts/paper_numbers.py` prints the shares:
+**Table 2b** (variance shares), for S = 0, 1 and C = 1, 3; `paper_kbs/scripts/kbs_tab_diag.py` prints them with the win rates of Table 2a:
 ```
 python mirage_smax.py --map smacv2_{N}_units --params results/params/q_ckteam{N}_s{S}_c{C}.msgpack --envs 64 \
     --out results/mirage_q_ckteam{N}_s{S}_c{C}_e64.json
@@ -185,7 +192,7 @@ whose cells `kbs_fill_b1.py` and `kbs_tab_update_rep.py` rewrite.
 | `kbs_tab_update_rep.py` | Supplementary Table S5 (full PPO update) |
 | `kbs_fig_sens.py`, `kbs_tab_sens.py` | Supplementary Fig. S3 (decay start) and its values |
 | `kbs_final_numbers.py`, `kbs_fin_summary.py` | paired differences quoted in the text |
-| `paper/scripts/paper_numbers.py` | Table 2 (batch-control intervals and variance shares) |
+| `kbs_tab_diag.py` | Table 2 (win rates under the batch controls and variance shares; prints the values) |
 
 ## License
 Apache License 2.0 (`LICENSE`). `runs/smax/mappo_rnn_smax.py` and the two `mappo_homogenous_rnn_*.yaml` files are copied from
