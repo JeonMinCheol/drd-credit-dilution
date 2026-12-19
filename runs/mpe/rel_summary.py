@@ -1,4 +1,4 @@
-"""LBF with the relational input in every method's actor and critic (--actor-feat bin --critic-feat bin) against the main-table runs.
+"""LBF with the relational input in the actor and critic of the team reward, GPAE, PRD-MAPPO-shared and DRD (--actor-feat bin --critic-feat bin) against the main-table runs.
 Default = the runs of Table 3 (paper_kbs/scripts/kbs_tab_main.py; DRD's reward model reads the relational input in both). Rel = seeds 0-7 at each
 method's tuned learning rate (DRD and GPAE 2.5e-4, team and PRD 2e-3). Collection rate, mean +- s.d. over seeds; DRD - method paired by seed.
 usage (in runs/mpe): python rel_summary.py  ->  rel_summary.json"""

@@ -83,7 +83,7 @@ open(f"{D}/floats/tab_app_lbfctrl.tex", "w").write("\n".join([
     "  $R^2$ of \\lrd{}'s reward model on each new batch before it is fitted to it. Without a note, rewards use MAPPO's world-state critic",
     "  and \\lrd{} the relational input. Absolute coordinates: \\lrd{} with the grid coordinates in place of the relational input;",
     "  relational critic: the team reward with the relational input added to the critic's input; IPPO critic: a critic on each agent's",
-    "  own observation; all relational: the relational input in the actor and critic of every method, on seeds 0 to 7. Each reward keeps",
+    "  own observation; all relational: the relational input in the actor and critic of the team reward, GPAE, PRD-MAPPO-shared and \\lrd{}, on seeds 0 to 7. Each reward keeps",
     "  its learning rate of \\cref{tab:app-lr}. With the IPPO critic, \\lrd{} is ahead of the team",
     "  reward in every seed at every team size.}",
     "  \\label{tab:app-lbfctrl}\\label{tab:app-ippo}", "  \\footnotesize", "  \\setlength{\\tabcolsep}{4pt}",
