@@ -135,6 +135,7 @@ actors are `q_ckteamB30_s{S}_s{S}`, S = 0 to 3:
 python gref_smax.py --map smacv2_{N}_units --params results/params/<actor>_c{C}.msgpack <common> --ref-chunks 4 \
     --gram-out results/gram_av_<tag>_c{C}_rep.npz --out results/gref_av_<tag>_c{C}_rep.json
 cd ../.. && REP=1 python paper/scripts/agent_var_ci.py     # -> paper/generated/agent_var_ci_rep.json
+mkdir -p paper_kbs/figdata
 python -c "import json,csv; d=json.load(open('paper/generated/agent_var_ci_rep.json')); w=csv.writer(open('paper_kbs/figdata/panel_a_snr_raw.csv','w')); w.writerow(['N','actor','checkpoint','discount','signal','snr','snr_lo','snr_hi']); [w.writerow(k.split('|')+[v['snr']]+v['snr_ci']) for k,v in d.items() if k.count('|')==4]"
 ```
 
@@ -166,8 +167,8 @@ python diag_reduce.py results/gram_fullteam20_s{S}_c{C}_dual_rep --dtheta result
 
 ## Tables and figures
 The scripts in `paper_kbs/scripts` read `runs/{smax,mpe}/results` and write to `paper_kbs/figures` and
-`paper_kbs/floats`. Create these folders, or unpack the LaTeX source of the manuscript there: `kbs_fill_b1.py` and
-`kbs_tab_update_rep.py` rewrite cells of the existing table files.
+`paper_kbs/floats`. Create `paper_kbs/figures` and `paper_kbs/figdata`; `paper_kbs/floats` already holds `tab_rmcost.tex` and `tab_update.tex`,
+whose cells `kbs_fill_b1.py` and `kbs_tab_update_rep.py` rewrite.
 
 | Script | Output |
 |---|---|

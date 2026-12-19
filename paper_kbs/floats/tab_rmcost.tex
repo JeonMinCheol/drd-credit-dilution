@@ -1,0 +1,18 @@
+\begin{table}[!htbp]
+  \centering
+  \caption{Reward models of \lrd{} and STAS in SMAX. STAS is our JAX port of the official code, with one temporal layer. $R^2$: fit of the summed credit to the team reward; corr.: correlation of an agent's credit with its damage; s: seconds per update for the fit and split.}
+  \label{tab:app-cost}
+  \small
+  \adjustbox{max width=\linewidth}{\begin{tabular}{rccccrrcc}
+    \toprule
+    & \multicolumn{2}{c}{$R^2$} & \multicolumn{2}{c}{corr.} & \multicolumn{2}{c}{parameters} & \multicolumn{2}{c}{s} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    Units & \lrd{} & STAS & \lrd{} & STAS & \lrd{} & STAS & \lrd{} & STAS \\
+    \midrule
+    5 & 0.821 & 0.674 & 0.898 & 0.868 & 34{,}305 & 266{,}625 & 0.073 & 0.307 \\
+    10 & 0.768 & 0.587 & 0.862 & 0.771 & 51{,}585 & 367{,}105 & 0.210 & 0.671 \\
+    20 & 0.727 & 0.585 & 0.791 & 0.444 & 86{,}145 & 568{,}065 & 0.589 & 1.676 \\
+    30 & 0.724 & 0.449 & 0.718 & 0.180 & 120{,}705 & 769{,}025 & 0.971 & 2.794 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

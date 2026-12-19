@@ -1,0 +1,22 @@
+\begin{table}[!htbp]
+  \centering
+  \caption{Full PPO update from the saved training state of actors 3 and 4. lr: learning rate relative to its start; $\|\Delta\theta\|$: norm of the team update; return: undiscounted team return of the first episode. $\pm$: standard error over the 128 batches of each actor; the two rows of each checkpoint show the variation across actors.}
+  \label{tab:update}
+  \small
+  \adjustbox{max width=\linewidth}{\begin{tabular}{llcccc}
+    \toprule
+    & & & & \multicolumn{2}{c}{return change ($\times10^{-3}$)} \\
+    \cmidrule(lr){5-6}
+    Steps & Actor & lr & $\|\Delta\theta\|$ & team $-\,\theta_0$ & \lrd{} $-$ team \\
+    \midrule
+    5M & 3 & 0.502 & 1.347 & $-1.315 \pm 1.924$ & $+10.982 \pm 1.801$ \\
+      & 4 & 0.502 & 1.360 & $+1.585 \pm 1.517$ & $+8.859 \pm 1.524$ \\
+    \midrule
+    7.5M & 3 & 0.252 & 0.739 & $+0.344 \pm 1.246$ & $+0.422 \pm 1.404$ \\
+      & 4 & 0.252 & 0.750 & $+1.334 \pm 1.400$ & $+1.989 \pm 1.452$ \\
+    \midrule
+    10M & 3 & 0.003 & 0.015 & $-0.953 \pm 0.613$ & $-0.348 \pm 0.627$ \\
+      & 4 & 0.003 & 0.015 & $+0.016 \pm 0.674$ & $-0.262 \pm 0.756$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
