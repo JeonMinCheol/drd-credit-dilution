@@ -73,7 +73,7 @@ for i, l in enumerate(lines):
             nm, ns = (float(v) for v in re.findall(r"[+-]?\d+\.\d+", x))
             worst = max(worst, abs(pm - nm), abs(ps - ns))
     else:
-        lines[i] = m.group(1) + " " + " & ".join([f"{lr:.3f}", f"{norm:.3f}"] + new) + " \\\\"
+        lines[i] = m.group(1) + " " + " & ".join([f"{lr:.3f}", f"{norm:.3f}"] + new[2:]) + " \\\\"
 if OLD:
     print(f"port check: largest difference from the printed old table {worst:.3f} ")
     assert worst < 1e-6, "port does not reproduce the old table"

@@ -56,7 +56,7 @@ ax1.set_ylabel("final win rate")
 ax1.set_title("(a) SMAX, fixed training budget", fontsize=8, color=INK, loc="left")
 ax1.grid(axis="y", color=GRID, lw=0.6)
 
-N3 = [5, 10, 20]
+N3 = [5, 10, 20, 30]
 for sig, k, lab in (("team_gae", "team", "team reward"), ("lrd_gae", "drd", r"DRD GAE ($\beta=1$)")):
     st = [snr_stats(sig, n) for n in N3]
     m = np.array([x[0] for x in st])
@@ -65,7 +65,7 @@ for sig, k, lab in (("team_gae", "team", "team reward"), ("lrd_gae", "drd", r"DR
     ax2.annotate(lab, (N3[-1], m[-1]), xytext=(5, 0), textcoords="offset points", color=INK2, fontsize=7, va="center")
 ax2.set_yscale("log")
 ax2.set_xticks(N3)
-ax2.set_xlim(3, 31)
+ax2.set_xlim(3, 38)
 ax2.set_xlabel("number of agents $N$")
 ax2.set_ylabel("SNR of the policy gradient")
 ax2.set_title("(b) frozen team-reward actors", fontsize=8, color=INK, loc="left")

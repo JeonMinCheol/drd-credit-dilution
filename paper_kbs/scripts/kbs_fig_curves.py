@@ -7,13 +7,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from tuned import swap  # 12-18: runs at the tuned learning rates
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 S = os.path.join(D, "..", "runs", "smax", "results")
 M = os.path.join(D, "..", "runs", "mpe", "results")
 # colors checked with the dataviz palette validator (all checks pass); dashed = references that use simulator information
 C = dict(team="#2a78d6", drd="#eb6834", dmg="#4d4d4d", stas="#6a3fb5", gpae="#e04f9c", prd="#d4a20b", lidr="#008f8c", dr="#5aa02c")
-LAB = dict(team="team reward", drd="DRD", stas="STAS", gpae="GPAE", prd="PRD-MAPPO-shared", lidr="LIDR", dr="Dr.Reinforce", dmg="individual reward")
+LAB = dict(team="team reward", drd="DRD", stas="STAS", gpae="GPAE", prd="PRD-MAPPO-shared", lidr="LIDR", dr="Dr.ReinforceR", dmg="individual reward")
 LS = dict(dmg="--")  # every method solid, only the simulator reference dashed
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 plt.rcParams.update({"mathtext.fontset": "stix", "font.family": "serif",
@@ -24,7 +25,7 @@ plt.rcParams.update({"mathtext.fontset": "stix", "font.family": "serif",
 
 def load(fs, key, div=1.0):
     arrs = []
-    for f in fs:
+    for f in swap(fs):
         w = np.array(json.load(open(f))["metric"][key], dtype=float)
         w = w.reshape(-1, w.shape[-1])
         arrs.append((w if w.shape[1] > w.shape[0] else w.T) / div)

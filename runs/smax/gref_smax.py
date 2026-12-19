@@ -258,8 +258,8 @@ def main():
         data = []
         for _ in range(args.rm_chunks):
             key, k = jax.random.split(key)
-            data.append(rm_data(k))
-        X, R, NT = (jnp.concatenate(z) for z in zip(*data))
+            data.append(jax.device_get(rm_data(k)))  # joined on the host: at 30 units the chunks and their join do not fit in 11 GB
+        X, R, NT = (jnp.asarray(np.concatenate(z)) for z in zip(*data))
         opt = optax.adam(1e-3)
         rp = rnet.init(jax.random.PRNGKey(1), X[:1])
 
@@ -285,7 +285,7 @@ def main():
             yt = jnp.stack([jnp.broadcast_to(rtg(r, term, ds)[..., None], f.shape[:-1]) for _, ds in DISCS], -1)
             yl = jnp.stack([rtg(lrd_reward(dh, r, term), term, ds) for _, ds in DISCS], -1)
             return f[:T].reshape(T * M, N, -1), yt[:T].reshape(T * M, N, nD), yl[:T].reshape(T * M, N, nD)
-        F, YT, YL = (jnp.concatenate(z) for z in zip(*[v_data(k) for k in jax.random.split(key, args.rm_chunks)]))
+        F, YT, YL = (jnp.asarray(np.concatenate(z)) for z in zip(*[jax.device_get(v_data(k)) for k in jax.random.split(key, args.rm_chunks)]))
         opt = optax.adam(1e-3)
 
         def train(F, Y, k):

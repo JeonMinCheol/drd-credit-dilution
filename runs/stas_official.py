@@ -101,6 +101,9 @@ class STASOfficial(nn.Module):
     sample_num: int = 5
     dropout: float = 0.5
     max_len: int = 128
+    ep_len: int = 0
+    # draws), about 1.5x faster: attention inside blocks of ep_len steps instead of over the whole rollout, and one_call
+    one_call: bool = False  # all coalitions in one call (same function, other dropout draws); alone for rollouts with random episode ends
 
     @nn.compact
     def __call__(self, obs, act, pos, tmask, train=False, perm=None, cmasks=None):
@@ -110,9 +113,19 @@ class STASOfficial(nn.Module):
         x = (TDense(self.emb, name="state_emb")(obs) + TEmbed(self.n_actions + 1, self.emb, "action_emb")(act)
              + TEmbed(self.max_len, self.emb, "pos_embedding")(pos)[:, None])
         x = x.reshape(E * N, T, self.emb)
-        m = jnp.broadcast_to(tmask[:, None], (E, N, T, T)).reshape(E * N, T, T)
+        L = self.ep_len
+        if L:
+            G = -(-(T + L - 1) // L)                                                         # blocks that cover T steps at any offset
+            slot = jnp.arange(T) + (pos[0, -1] + 1 - T) % L                                  # block * L + step in episode, for each rollout step
+            real = jnp.zeros(G * L, bool).at[slot].set(True).reshape(G, L)
+            m = (jnp.tril(jnp.ones((L, L), bool)) & real[:, None] | jnp.eye(L, dtype=bool))[None]
+            x = jnp.zeros((E * N, G * L, self.emb)).at[:, slot].set(x).reshape(E * N, G, L, self.emb)
+        else:
+            m = jnp.broadcast_to(tmask[:, None], (E, N, T, T)).reshape(E * N, T, T)
         for i in range(self.layers):
             x = _EncoderLayer(self.emb, self.heads, self.dropout, name=f"layers_{i}")(x, m, train)
+        if L:
+            x = x.reshape(E * N, G * L, self.emb)[:, slot]
         x = x.reshape(E, N, T, self.emb).transpose(0, 2, 1, 3).reshape(E * T, N, self.emb)
         # ShapelyAttention
         if perm is None:
@@ -122,6 +135,9 @@ class STASOfficial(nn.Module):
             b = jax.random.bernoulli(self.make_rng("coalition"), 0.5, (self.sample_num, N, N)).astype(jnp.float32)
             cmasks = b * (1.0 - jnp.eye(N)) + jnp.eye(N)
         phi = _MHA(self.emb, self.heads, self.dropout, n_agents=self.n_agents, name="phi")
-        out = sum(phi(x, cmasks[s][None], train) for s in range(cmasks.shape[0])) / cmasks.shape[0]
+        if L or self.one_call:
+            out = phi(x, cmasks[:, None], train).mean(0)
+        else:
+            out = sum(phi(x, cmasks[s][None], train) for s in range(cmasks.shape[0])) / cmasks.shape[0]
         out = out.reshape(E, T, N, self.emb).transpose(0, 2, 1, 3)
         return TDense(1, name="linear")(out)[..., 0]

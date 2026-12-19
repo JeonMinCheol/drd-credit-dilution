@@ -5,6 +5,7 @@ import os
 import re
 
 import numpy as np
+from tuned import swap  # 12-18: runs at the tuned learning rates
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 S, M = os.path.join(D, "..", "runs", "smax", "results"), os.path.join(D, "..", "runs", "mpe", "results")
@@ -15,7 +16,7 @@ SUM = {"spread6_team.json", "spread24_team.json"}  # these two hold the sum over
 
 def ps(files, div=1.0):
     out = {}
-    for f in files:
+    for f in swap(files):
         if not os.path.exists(f):
             continue
         d = json.load(open(f))
@@ -48,7 +49,7 @@ def m3(d, dec=3):
 
 def lastq(files, key):
     per = []
-    for f in files:
+    for f in swap(files):
         a = np.array(json.load(open(f))["metric"][key], float)
         a = a.reshape(-1, a.shape[-1])
         a = a if a.shape[1] > a.shape[0] else a.T
@@ -59,11 +60,6 @@ def lastq(files, key):
 
 def team_files(n):
     return [f"{S}/q_team30_s{s}.json" for s in (0, 2, 4, 6)] if n == 30 else [f"{S}/scale_smacv2_{n}_units_1e7.json", f"{S}/q_team{n}_s4.json"]
-
-
-def dmg_files(n):
-    base = [f"{S}/q_oraref30_s{s}.json" for s in (0, 2)] if n == 30 else [f"{S}/q_oraref{n}_s0.json"]
-    return base + [f"{S}/rev_oraref{n}_s{s}.json" for s in range(4, 8)]
 
 
 def rows(s, pred, fn):
@@ -141,61 +137,18 @@ open(f"{F}/tab_ablation.tex", "w").write("\n".join([
     ["    \\bottomrule", "  \\end{tabular}}", "\\end{table*}"]) + "\n")
 print("\n".join(body)); print("ablation: variant-seeds ahead of DRD =", ahead)
 
-# Table S3: DRD - method for the other credit methods in SMAX
-PAT = {"STAS": "stas1_{n}u", "Dr.Reinforce": "q_dru{n}", "LIDR": "q_lidru{n}", "GPAE": "q_gpae{n}", "PRD-MAPPO-shared": "prds{n}"}
-p = f"{F}/tab_app_baselines.tex"
-cur = [None]
-
-
-def fill_base(c):
-    m = re.search(r"\\multirow\{\d+\}\{\*\}\{([^}(]+)", c[0])
-    if m:
-        cur[0] = m.group(1).strip()
-    n = int(c[1])
-    return c[:-1] + [pdiff(DRD[n], ps(s8(PAT[cur[0]].format(n=n))), 3)]
-
-
-s = rows(open(p).read(), lambda l: "\\pm" in l or "\\tbd" in l, fill_base)
-assert "\\tbd" not in s
-open(p, "w").write(s)
-
-# Table S4: SMAX final win rate, DRD rows
-p = f"{F}/tab_smax_main.tex"
-s = open(p).read()
-s = rows(s, lambda l: l.lstrip().startswith("\\lrd{} &"), lambda c: [c[0]] + [m3(DRD[n]) for n in (5, 10, 20, 30)])
-s = rows(s, lambda l: l.lstrip().startswith("\\lrd{} $-$ team"), lambda c: [c[0]] + [pdiff(DRD[n], TEAM[n], 3) for n in (5, 10, 20, 30)])
-rec = {n: 100 * (mean(DRD[n]) - mean(TEAM[n])) / (mean(ps(dmg_files(n))) - mean(TEAM[n])) for n in (5, 10, 20, 30)}
-s = rows(s, lambda l: l.lstrip().startswith("Recovered"), lambda c: [c[0]] + [f"{rec[n]:.0f}\\%" for n in (5, 10, 20, 30)])
-assert "\\tbd" not in s
-open(p, "w").write(s)
-print("recovered:", {n: round(v) for n, v in rec.items()})
-
-# Table S5: MPE spread
-p = f"{F}/tab_mpe.tex"
-s = open(p).read()
-
-
-def fill_mpe(c):
-    n = int(c[0])
-    t, d = ps(sorted(glob.glob(f"{M}/spread{n}_team*.json")), n), ps(sorted(glob.glob(f"{M}/fin_mpe{n}_s*.json")))
-    r2 = lastq(sorted(glob.glob(f"{M}/fin_mpe{n}_s*.json")), "diag_rm_r2")
-    return [c[0], m3(t, 3), m3(d, 3), pdiff(d, t, 3), f"{r2:.3f}"]   # 12-08: three decimals in the supplement
-
-
-s = rows(s, lambda l: re.match(r"\s*(3|6|12|24|32) &", l) is not None, fill_mpe)
-assert "\\tbd" not in s
-open(p, "w").write(s)
+# The SMAX, other-methods and MPE tables are written by kbs_tab_scores.py since 12-19 (merged supplementary tables).
 
 # Table S2: DRD reward-model R^2 and correlation with own damage (last quarter)
-# seconds per update (fit + split) from the clean timing run on one GPU (12-02, runs/smax/rev_rm_cost_stas.py on the 64 server)
-COST = json.load(open(f"{S}/rev_rm_cost_stas_64.json"))
+# seconds per update (fit + split) from the clean timing run on one GPU (12-17, runs/smax/rev_rm_cost_stas.py --one-call on the 64 server)
+COST = json.load(open(f"{S}/rev_rm_cost_stas_64_onecall.json"))
 p = f"{F}/tab_rmcost.tex"
 s = open(p).read()
 s = rows(s, lambda l: re.match(r"\s*(5|10|20|30) &", l) is not None,
-         lambda c: [c[0], f"{lastq(s8('fin_' + c[0] + 'u'), 'diag_rm_r2'):.3f}", f"{lastq(s8('fin_' + c[0] + 'u'), 'diag_rm_corr'):.3f}", c[3],
+         lambda c: [c[0], f"{lastq(s8('fin_' + c[0] + 'u'), 'diag_rm_r2'):.3f}", f"{lastq(s8('stas1_' + c[0] + 'u'), 'diag_rm_r2'):.3f}",
+                    f"{lastq(s8('fin_' + c[0] + 'u'), 'diag_rm_corr'):.3f}", f"{lastq(s8('stas1_' + c[0] + 'u'), 'diag_rm_corr'):.3f}", c[5], c[6],
                     f"{COST['smacv2_' + c[0] + '_units']['drd_total_s']:.3f}",
-                    f"{lastq(s8('stas1_' + c[0] + 'u'), 'diag_rm_r2'):.3f}", f"{lastq(s8('stas1_' + c[0] + 'u'), 'diag_rm_corr'):.3f}", c[7],
-                    f"{COST['smacv2_' + c[0] + '_units']['stas_total_s']:.3f}"])   # 12-08: three decimals in the supplement
+                    f"{COST['smacv2_' + c[0] + '_units']['stas_total_s']:.3f}"])   # 12-08: three decimals; 12-19: DRD and STAS side by side
 assert "\\tbd" not in s
 open(p, "w").write(s)
-print("filled tab_std, tab_ablation, tab_app_baselines, tab_smax_main, tab_mpe, tab_rmcost")
+print("filled tab_std, tab_ablation, tab_rmcost")

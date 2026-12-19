@@ -29,7 +29,7 @@ STEPS = {"c1": "5M", "c2": "7.5M", "c3": "10M"}
 
 def stem(n, s, c):
     if REP:
-        return f"{S}/gram_av_team{n}_s{s}_{c}_rep" if s in (0, 1) else f"{S}/gram_av_teamB{n}_s{s}_{c}_rep"
+        return f"{S}/gram_av_team{n}_s{s}_{c}_rep" if s in (0, 1) and n != 30 else f"{S}/gram_av_teamB{n}_s{s}_{c}_rep"
     if s in (0, 1):
         tag = f"team{n}_s{s}_{c}"
         return f"{S}/gram_av_{tag}" if os.path.exists(f"{S}/gram_av_{tag}_gl.npz") else f"{S}/gram_{tag}_dual"
@@ -37,7 +37,7 @@ def stem(n, s, c):
 
 
 def entropy(n, s, c):
-    f = f"{S}/q_ckteam{n}.json" if s in (0, 1) else f"{S}/q_ckteamB{n}_s{s}.json"  # q_ckteam{n}.json holds seeds 0 and 1
+    f = f"{S}/q_ckteam{n}.json" if s in (0, 1) and n != 30 else f"{S}/q_ckteamB{n}_s{s}.json"  # q_ckteam{n}.json holds seeds 0 and 1; 30 units: q_ckteamB30_s0-3
     if not os.path.exists(f):
         return None
     d = json.load(open(f))
@@ -49,7 +49,7 @@ def entropy(n, s, c):
 
 rng = np.random.default_rng(0)
 res = {}
-for n in (5, 10, 20):
+for n in (5, 10, 20, 30):
     for s in (0, 1, 2, 3):
         for c in ("c1", "c2", "c3"):
             st = stem(n, s, c)

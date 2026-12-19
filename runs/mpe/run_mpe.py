@@ -29,6 +29,13 @@ p.add_argument("--critic-local", action="store_true", help="review ablation: IPP
                "each agent's critic reads only its own observation")
 p.add_argument("--critic-feat", choices=["raw", "bin"], default="raw", help="lbf: bin = also give "
                "each agent's critic the relational input of the reward models (lbf_feat_bin of its own observation)")
+p.add_argument("--actor-feat", choices=["raw", "bin"], default="raw", help="lbf: bin = also give "
+               "the actor the relational input of the reward models; with --critic-feat bin every network reads it")
+p.add_argument("--lean", action="store_true", help="same computation with less memory: critic inputs are rebuilt per "
+               "minibatch instead of stored N times, LIDR's first layer sees each state once (equal up to float rounding)")
+p.add_argument("--fast", action="store_true", help="the same computation arranged to run faster (implies --lean): GRU with a "
+               "hand-written backward pass, first critic layer as a product per agent frequency, critic values computed after the rollout")
+p.add_argument("--lr", type=float, default=None, help="PPO learning rate (default: the yaml value 2e-3)")
 p.add_argument("--rm-feat", choices=["raw", "rel", "bin"], default="raw", help="--lrd on LBF: rel = reward-model input with "
                "positions scaled by the grid size plus offsets and Manhattan distances to self (mappo_mpe.lbf_feat_rel); bin = "
                "distances to self as one-hot bins, no absolute positions (mappo_mpe.lbf_feat_bin)")
@@ -106,6 +113,16 @@ if args.critic_feat != "raw":
     if args.env != "lbf":
         p.error("--critic-feat needs --env lbf")
     config["CRITIC_FEAT"] = args.critic_feat
+if args.actor_feat != "raw":
+    if args.env != "lbf":
+        p.error("--actor-feat needs --env lbf")
+    config["ACTOR_FEAT"] = args.actor_feat
+if args.lr:
+    config["LR"] = args.lr
+if args.lean or args.fast:  # key absent by default
+    config["LEAN"] = True
+if args.fast:
+    config["FAST"] = True
 if args.critic_local:
     config["CRITIC_LOCAL"] = True
 if args.rm_feat != "raw":

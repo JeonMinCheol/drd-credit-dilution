@@ -8,12 +8,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from tuned import swap  # 12-18: runs at the tuned learning rates  # noqa: E402
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 S = os.path.join(D, "..", "runs", "smax", "results")
 M = os.path.join(D, "..", "runs", "mpe", "results")
 C = dict(team="#2a78d6", drd="#eb6834", stas="#6a3fb5", gpae="#e04f9c", prd="#d4a20b", lidr="#008f8c", dr="#5aa02c")   # as Fig. 2
-LAB = dict(team="team reward", drd="DRD", stas="STAS", gpae="GPAE", lidr="LIDR", dr="Dr.Reinforce", prd="PRD-MAPPO-shared")
+LAB = dict(team="team reward", drd="DRD", stas="STAS", gpae="GPAE", lidr="LIDR", dr="Dr.ReinforceR", prd="PRD-MAPPO-shared")
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 plt.rcParams.update({"mathtext.fontset": "stix", "font.family": "serif",
                      "font.serif": ["Times New Roman", "STIXGeneral", "DejaVu Serif"], "font.size": 8,
@@ -75,7 +76,7 @@ save(fig, "diag_controls")
 # ---- (2) credit methods against team size ------------------------------------------------------------------------
 def per_seed(files):
     out = {}
-    for f in files:
+    for f in swap(files):
         if not os.path.exists(f):
             continue
         d = json.load(open(f))
@@ -132,7 +133,7 @@ def lastq(pat, key):  # mean over the last quarter of training, then over the 8 
     for n in U:
         per = []
         for s in range(8):
-            a = np.array(json.load(open(f"{S}/{pat.format(n=n)}_s{s}.json"))["metric"][key], float)
+            a = np.array(json.load(open(swap([f"{S}/{pat.format(n=n)}_s{s}.json"])[0]))["metric"][key], float)
             a = a.reshape(-1, a.shape[-1])
             a = a if a.shape[1] > a.shape[0] else a.T
             per += list(np.nanmean(a[:, -a.shape[1] // 4:], 1))
@@ -143,8 +144,7 @@ def lastq(pat, key):  # mean over the last quarter of training, then over the 8 
 PRM = json.load(open(f"{S}/rev_rm_params.json"))  # runs/smax/rev_rm_params.py (DRD and STAS counts equal Table S2)
 RM = {k: dict(r2=lastq(p, "diag_rm_r2"), corr=lastq(p, "diag_rm_corr"),
               prm=np.array([PRM[f"smacv2_{n}_units"][k] for n in U]) / 1e3) for k, p in RMPAT.items()}
-# STAS is unchanged and must still match Table S2; the DRD values (new weight, 12-05) go into Table S2 from the same lastq
-assert np.allclose(RM["stas"]["corr"].round(2), [0.88, 0.78, 0.44, 0.20])
+# Table S2 (kbs_fill_b1.py) takes these values from the same files and lastq; STAS, LIDR and Dr.ReinforceR are their 12-18 reruns
 for k in RM:
     print(f"  {k:5s} R2 {np.round(RM[k]['r2'], 2)}  corr {np.round(RM[k]['corr'], 2)}  params(k) {np.round(RM[k]['prm'], 1)}")
 fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.2), gridspec_kw=dict(wspace=0.42))

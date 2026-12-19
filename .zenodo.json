@@ -1,0 +1,9 @@
+{
+  "title": "Code for \"Credit Dilution and Reward Decomposition in Parameter-Shared Multi-Agent Policy Gradients\"",
+  "upload_type": "software",
+  "license": "Apache-2.0",
+  "creators": [
+    {"name": "Jeon, MinCheol", "affiliation": "Kyung Hee University"}
+  ],
+  "description": "Code for the experiments, tables and figures of the manuscript \"Credit Dilution and Reward Decomposition in Parameter-Shared Multi-Agent Policy Gradients\"."
+}

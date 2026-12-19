@@ -1,7 +1,4 @@
-"""Sensitivity to when the decay of beta starts (batch Y, 12-05/06): the replacement reward of Eq. (2) with beta = min{1, (1-p)/(1-U0)}
-for U0 = 0, 0.25 (DRD), 0.5, 0.75, no decay (beta = 1) and the earlier clip(R^2) x (U0 = 0.5), on seeds 8-11 (separate from the
-seeds 0-7 of the other tables). Mean +- s.d. over the seeds; bold: best schedule per task. Only the replacement-reward rows are shown
-(user 12-06: no table on mean preservation). Output: floats_tnnls/tab_sens.tex."""
+"""Sensitivity to when the decay of beta starts."""
 import glob, json, os
 import numpy as np
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -33,7 +30,7 @@ for s, lab in SCH:
         txt = f"{m:.{dec}f} \\pm {sd:.{dec}f}"
         cells.append(f"$\\mathbf{{{m:.{dec}f}}} \\pm {sd:.{dec}f}$" if best[e] == s else f"${txt}$")
     body.append(f"    {lab} & " + " & ".join(cells) + " \\\\")
-open(f"{D}/floats_tnnls/tab_sens.tex", "w").write("\n".join([
+open(f"{D}/floats/tab_sens.tex", "w").write("\n".join([
     "\\begin{table}[!htbp]", "  \\centering",
     "  \\caption{Sensitivity to when the decay of $\\beta$ starts, with the reward of \\cref{eq:lrd}, on seeds 8--11 (separate from those of",
     "  the other tables): mean $\\pm$ s.d. Bold marks the best schedule for each task.}",

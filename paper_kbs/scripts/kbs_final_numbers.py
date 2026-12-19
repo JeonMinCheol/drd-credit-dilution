@@ -1,6 +1,4 @@
-"""Final-method (DRD, --rm-tfrac 0.5, run under its old name --rm-anneal) numbers for the KBS manuscript, paired by seed against the team reward and
-the damage reward. Prints the values used in Fig. 1 and in Tables S8 (SMAX), S9 (standard maps), S11 (batch), 4 (LBF)
-and S14 (MPE). Run from anywhere: python paper_kbs/scripts/kbs_final_numbers.py"""
+"""Final-method."""
 import glob
 import json
 import os

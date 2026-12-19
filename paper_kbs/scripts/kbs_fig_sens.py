@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
+from tuned import swap  # 12-18: runs at the tuned learning rates
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 R = os.path.join(D, "..", "runs")
 ENV = [("20u", "smax", "SMAX, 20 units", "Win rate"), ("27m", "smax", "27m_vs_30m", "Win rate"),
@@ -18,7 +19,7 @@ plt.rcParams.update({"mathtext.fontset": "stix", "font.family": "serif",
 
 def vals(e, d, s):
     out = {}
-    for f in glob.glob(f"{R}/{d}/results/tn_{e}_team_s*.json" if s == "team" else f"{R}/{d}/results/tn_{e}_{s}_rep_s*.json"):
+    for f in swap(sorted(glob.glob(f"{R}/{d}/results/tn_{e}_team_s*.json" if s == "team" else f"{R}/{d}/results/tn_{e}_{s}_rep_s*.json"))):
         j = json.load(open(f)); fin = j["final"] if isinstance(j["final"], list) else [j["final"]]
         sd = j["args"]["seeds"] if isinstance(j["args"]["seeds"], list) else [j["args"]["seeds"]]
         out.update({int(a): float(v) for a, v in zip(sd, fin)})
@@ -47,7 +48,7 @@ for k, (ax, (e, d, title, ylab)) in enumerate(zip(axes, ENV)):
     ax.fill_between(x, lo, hi, color=DRD, alpha=0.22, lw=0, zorder=2)
     ax.plot(x, m, color=DRD, lw=2.2, marker="o", ms=4.5, label="DRD", zorder=3)
     ax.set_xticks(x, ["0", "0.25", "0.5", "0.75", "1"])
-    ax.set_xlabel("Decay start")
+    ax.set_xlabel(r"Decay start $p_0$")
     ax.set_ylabel(ylab)
     ax.set_title(f"({'abcd'[k]}) {title}", fontsize=9, loc="left")
     ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4, steps=[1, 2, 5, 10]))

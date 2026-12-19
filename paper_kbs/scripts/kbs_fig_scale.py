@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from tuned import swap  # 12-18: runs at the tuned learning rates
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 S = os.path.join(D, "..", "runs", "smax", "results")
@@ -22,7 +23,7 @@ plt.rcParams.update({"mathtext.fontset": "stix", "font.family": "serif",
 
 def load(fs, key, div=1.0):
     arrs = []
-    for f in fs:
+    for f in swap(fs):
         w = np.array(json.load(open(f))["metric"][key], dtype=float)
         w = w.reshape(-1, w.shape[-1])
         arrs.append((w if w.shape[1] > w.shape[0] else w.T) / div)
@@ -79,21 +80,26 @@ for bench, n, tf, df, key, div in TASKS:
             ax.plot(steps[hit], dm[hit], "o", ms=4, color=C["drd"], mec="white", mew=0.8, zorder=4)
             ax.text(steps[hit] + 0.5, target - 0.05, f"\u00d7{U / (hit + 1):.1f}", ha="left", va="top", fontsize=7, color=INK)
 
-assert all(f is not None for _, _, f in rows), rows
-tab, prev = [], None   # every team size, as a supplementary table (the figure marks SMAX only)
-for b, n, f in rows:
-    if prev is not None and b != prev:
-        tab.append("    \\addlinespace[3pt]")
-    tab.append(f"    {b if b != prev else ''} & {n} & {100 * f:.0f}\\% & $\\times{1 / f:.1f}$ \\\\")
-    prev = b
-open(f"{D}/floats/tab_app_speed.tex", "w").write("\n".join([
-    "\\begin{table}[!htbp]", "  \\centering",
-    "  \\caption{Training that \\lrd{} needs before its curve first reaches the team reward's final score, as a fraction of training",
-    "  and as how many times fewer environment steps this takes, for every team size of \\cref{tab:main} where \\lrd{} ends above",
-    "  the team reward. Curves as in \\cref{fig:scale}.}",
-    "  \\label{tab:app-speed}", "  \\small", "  \\begin{tabular}{lrrr}", "    \\toprule",
-    "    Benchmark & $N$ & Training needed & Fewer steps \\\\", "    \\midrule"] + tab + [
-    "    \\bottomrule", "  \\end{tabular}", "\\end{table}"]) + "\n")
+# every team size of the final-score table as a supplementary figure
+ORDER = ("SMAX", "LBF", "MPE spread")
+sp, axs = plt.subplots(1, 3, figsize=(6.8, 2.0), sharey=True,
+                       gridspec_kw=dict(width_ratios=[sum(b == o and f is not None for b, _, f in rows) for o in ORDER], wspace=0.12))
+for ax, bench in zip(axs, ORDER):
+    r = [(n, f) for b, n, f in rows if b == bench and f is not None]   # sizes where DRD ends above the team reward, as the old table
+    x = np.arange(len(r))
+    ax.bar(x, [100 * f for _, f in r], width=0.6, color=C["team"], zorder=2)
+    for xi, (n, f) in zip(x, r):
+        ax.text(xi, 100 * f + 2, f"\u00d7{1 / f:.1f}", ha="center", va="bottom", fontsize=6.5, color=INK)
+    ax.set_xticks(x, [str(n) for n, _ in r])
+    ax.set_xlabel("units" if bench == "SMAX" else "agents")
+    ax.set_title(bench, fontsize=8, color=INK)
+    ax.grid(axis="y", color=GRID, lw=0.6, zorder=0)
+axs[0].set_ylabel("training needed (%)")
+axs[0].set_ylim(0, 100)
+out = f"{D}/figures/speed_drd.pdf"
+sp.savefig(out, bbox_inches="tight")
+sp.savefig(out.replace(".pdf", ".png"), dpi=200, bbox_inches="tight")
+print("speed:", [(b, n, None if f is None else round(100 * f)) for b, n, f in rows])
 h, lab = fig.axes[0].get_legend_handles_labels()
 fig.legend(h, lab, loc="lower center", ncol=2, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.97))
 out = f"{D}/figures/scale_curves_drd.pdf"
@@ -101,4 +107,4 @@ fig.savefig(out, bbox_inches="tight")
 fig.savefig(out.replace(".pdf", ".png"), dpi=200, bbox_inches="tight")
 print("wrote", out)
 for b, n, f in rows:
-    print(f"  {b} {n}: {100 * f:.1f}% (x{1 / f:.1f})")
+    print(f"  {b} {n}: " + (f"{100 * f:.1f}% (x{1 / f:.1f})" if f else "not reached"))

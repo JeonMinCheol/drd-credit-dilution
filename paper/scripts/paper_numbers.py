@@ -502,9 +502,10 @@ for n in (5, 10, 20):
 # Mirage-style variance decomposition, components pooled over two actors
 print("Mirage decomposition (pooled over 2 actors x 256 states)")
 for disc in ("gl", "g"):
-    for n in (5, 10, 20):
+    for n in (5, 10, 20, 30):
         for c in (1, 3):
-            ms = [json.load(open(f"{S}/mirage_q_ckteam{n}_s{s}_c{c}_e64.json")) for s in (0, 1)]  # 256 states per actor (11/27 rerun)
+            ms = [json.load(open(f"{S}/mirage_q_ckteam{n}_s{s}_c{c}_e64.json" if n != 30 else  # 256 states per actor (11/27 rerun)
+                                 f"{S}/rev_mirage_q_ckteamB30_s{s}_s{s}_c{c}_e64.json")) for s in (0, 1)]
             t = {k: np.mean([m[f"team_{disc}"][k] for m in ms]) for k in ("v_own", "v_oth", "v_eps")}
             o = {k: np.mean([m[f"oracle_{disc}"][k] for m in ms]) for k in ("v_own", "v_oth", "v_eps")}
             frac = t["v_oth"] / (t["v_own"] + t["v_oth"] + t["v_eps"])
@@ -512,7 +513,7 @@ for disc in ("gl", "g"):
             snr_o = o["v_own"] / (o["v_oth"] + o["v_eps"])
             APP[f"mirage_{disc}_{n}_c{c}"] = dict(frac_loo=frac, snr_state=snr_s, snr_loo=snr_l, snr_oracle=snr_o,
                                                   own_share=t["v_own"] / t["v_eps"])
-            print(f"  {disc} {n}u c{c}: LOO removes {frac:.1%}  SNR {snr_s:.4f} -> {snr_l:.4f} (x{snr_l / snr_s:.2f})"
+            print(f"  {disc} {n}u c{c}: LOO removes {frac:.1%}  own action {t['v_own'] / (t['v_own'] + t['v_oth'] + t['v_eps']):.1%}  SNR {snr_s:.4f} -> {snr_l:.4f} (x{snr_l / snr_s:.2f})"
                   f"  oracle SNR {snr_o:.4f} (x{snr_o / snr_s:.1f})")
 # MPE reward-model R^2 per team size (mean over the last quarter of training, 8 seeds; tab:mpe)
 print("MPE reward-model R^2 (last quarter)")

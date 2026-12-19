@@ -77,8 +77,7 @@ class MPEWorldStateWrapper(JaxMARLWrapper):
         return jnp.concatenate([ws, self._own_feat(all_obs)], -1) if self.critic_feat else ws
 
     def _own_feat(self, o):  # as the reward-model input of --rm-feat bin, without the action one-hot
-        nF, nA, nAct = self.critic_feat
-        return lbf_feat_bin(jnp.concatenate([o, jnp.zeros(o.shape[:-1] + (nAct,))], -1), nF, nA)[..., :-nAct]
+        return lbf_own_feat(o, *self.critic_feat)
     
     def world_state_size(self):
         spaces = [self._env.observation_space(agent) for agent in self._env.agents]
@@ -113,6 +112,94 @@ class ScannedRNN(nn.Module):
         return cell.initialize_carry(jax.random.PRNGKey(0), (batch_size, hidden_size))
 
 
+def run_rnn(mod, hidden, x):
+    """(--fast): ScannedRNN()(hidden, x) with the same parameters. The three input products of the GRU cell do not depend on the
+    state, so they are one product before the scan, and its three state products are one product per step. Equal up to float rounding."""
+    if not mod.config.get("FAST") or mod.is_initializing():
+        return ScannedRNN()(hidden, x)
+    (p,), (ins, resets) = mod.variables["params"]["ScannedRNN_0"].values(), x
+    xi = ins @ jnp.concatenate([p[k]["kernel"] for k in ("ir", "iz", "in")], 1) + jnp.concatenate([p[k]["bias"] for k in ("ir", "iz", "in")])
+    hs = gru_scan(jnp.concatenate([p[k]["kernel"] for k in ("hr", "hz", "hn")], 1), p["hn"]["bias"], xi, resets.astype(bool), hidden)  # only hn has a bias
+    return hs[-1], hs
+
+
+def _gru_parts(wh, bn, xi, hp):  # flax GRUCell: h' = (1 - u) n + u h, n = tanh(xn + r (hn + bn)); hp: previous state after the reset
+    ar, az, an = jnp.split(hp @ wh, 3, -1)
+    xr, xz, xn = jnp.split(xi, 3, -1)
+    r_, u = nn.sigmoid(xr + ar), nn.sigmoid(xz + az)
+    return r_, u, an + bn, jnp.tanh(xn + r_ * (an + bn))
+
+
+@jax.custom_vjp
+def gru_scan(wh, bn, xi, resets, h0):
+    """States (T, C, H) of the GRU. The backward pass is written out (gru_bwd): the scan keeps one product per step, and the gradient of wh is
+    one product over all steps instead of a sum accumulated inside the scan."""
+    def step(h, z):
+        hp = jnp.where(z[1][:, None], 0.0, h)
+        _, u, _, n = _gru_parts(wh, bn, z[0], hp)
+        h = (1.0 - u) * n + u * hp
+        return h, h
+    return jax.lax.scan(step, h0, (xi, resets))[1]
+
+
+def _gru_fwd(wh, bn, xi, resets, h0):
+    hs = gru_scan(wh, bn, xi, resets, h0)
+    return hs, (wh, bn, xi, resets, h0, hs)
+
+
+def _gru_bwd(res, g):
+    wh, bn, xi, resets, h0, hs = res
+    keep = (~resets)[..., None].astype(hs.dtype)
+    hp = jnp.concatenate([h0[None], hs[:-1]]) * keep
+    r_, u, m, n = _gru_parts(wh, bn, xi, hp)
+    cn = (1.0 - u) * (1.0 - n * n)                                                      # d h' / d (input of tanh)
+    cr, cz, ca = cn * m * r_ * (1.0 - r_), (hp - n) * u * (1.0 - u), cn * r_            # ... / d (inputs of r, u) and d (hn + bn)
+    c = jnp.concatenate([cr, cz, ca], -1)
+
+    def step(G, z):  # G: gradient of the state after this step
+        g_, c_, u_, k_ = z
+        G = G + g_
+        return (jnp.tile(G, 3) * c_ @ wh.T + u_ * G) * k_, G
+    G0, G = jax.lax.scan(step, jnp.zeros_like(h0), (g, c, u, keep), reverse=True)
+    d = jnp.tile(G, 3) * c
+    H = h0.shape[-1]
+    return (jnp.einsum("tca,tcb->ab", hp, d), d[..., 2 * H:].sum((0, 1)), jnp.concatenate([d[..., :2 * H], G * cn], -1),
+            np.zeros(resets.shape, jax.dtypes.float0), G0)
+
+
+gru_scan.defvjp(_gru_fwd, _gru_bwd)
+
+
+def _agent_dft(N):  # cos and sin of 2 pi f n / N, (2, N // 2 + 1, N)
+    ang = 2 * np.pi * np.arange(N // 2 + 1)[:, None] * np.arange(N) / N
+    return np.stack([np.cos(ang), np.sin(ang)])
+
+
+def obs_dft(o, N):
+    """Observations (T, N E, F), columns agent * E + env -> real DFT over the agents (freq, T, E, 2 F), the input of world_dense."""
+    X = jnp.einsum("cfn,tnex->ftecx", jnp.asarray(_agent_dft(N), jnp.float32), o.reshape(o.shape[0], N, -1, o.shape[-1]))
+    return X.reshape(X.shape[:3] + (-1,))
+
+
+def world_dense(mod, features, x):
+    """(--fast): first layer on the world state without building it. Column col = agent * E + env has the input
+    [o_i, o_{i+1}, ...] (agents rolled), so kernel times input is a circular correlation over the agents: after a DFT over the agents it is
+    one product per frequency (N = 32: 15 times fewer multiplications over all columns). x = (obs_dft, cols); cols None: all columns.
+    Same parameters as nn.Dense on the world state; equal up to float rounding."""
+    dense = nn.Dense(features, kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0))  # created in both cases: it takes the name Dense_0
+    if not isinstance(x, tuple):
+        return dense(x)
+    p, (X, cols), N = mod.variables["params"][dense.name], x, mod.config["N_AGENTS"]
+    Q, T_, E_, F2 = X.shape
+    cs = _agent_dft(N)
+    C, D = jnp.einsum("cfn,nxh->cfxh", jnp.asarray(cs, jnp.float32), p["kernel"].reshape(N, F2 // 2, features))
+    Y = X.reshape(Q, T_ * E_, F2) @ jnp.concatenate([jnp.concatenate([C, D], -1), jnp.concatenate([D, -C], -1)], 1)  # (freq, T E, [Re, Im])
+    m = np.array([1.0 if f == 0 or 2 * f == N else 2.0 for f in range(Q)])[None, :, None] / N
+    y = jnp.einsum("cfn,ftech->tneh", jnp.asarray(cs * m * np.array([1, -1])[:, None, None], jnp.float32), Y.reshape(Q, T_, E_, 2, features))
+    y = y.reshape(T_, N * E_, features)
+    return (y if cols is None else y[:, cols]) + p["bias"]
+
+
 class ActorRNN(nn.Module):
     action_dim: Sequence[int]
     config: Dict
@@ -120,13 +207,15 @@ class ActorRNN(nn.Module):
     @nn.compact
     def __call__(self, hidden, x):
         obs, dones = x
+        if self.config.get("ACTOR_FEAT"):
+            obs = jnp.concatenate([obs, lbf_own_feat(obs, *self.config["LBF_DIMS"])], -1)
         embedding = nn.Dense(
             self.config["FC_DIM_SIZE"], kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0)
         )(obs)
         embedding = nn.relu(embedding)
 
         rnn_in = (embedding, dones)
-        hidden, embedding = ScannedRNN()(hidden, rnn_in)
+        hidden, embedding = run_rnn(self, hidden, rnn_in)
 
         actor_mean = nn.Dense(self.config["GRU_HIDDEN_DIM"], kernel_init=orthogonal(2), bias_init=constant(0.0))(
             embedding
@@ -153,7 +242,7 @@ class CriticRNN(nn.Module):
             # probabilities, so each column's output is V_i(s, pi_i, a^{-i}); half the first layer embeds the state, half the
             # action vector (per-slot kernels). Columns are agent-major within whole envs (col = agent * E + env).
             N, A, H2 = self.config["N_AGENTS"], self.config["N_ACTIONS"], self.config["FC_DIM_SIZE"] // 2
-            es = nn.relu(nn.Dense(H2, kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0))(world_state))
+            es = nn.relu(world_dense(self, H2, world_state))
             W = self.param("act_kernel", orthogonal(np.sqrt(2)), (N * A, H2)).reshape(N, A, H2)
             bias = self.param("act_bias", constant(0.0), (H2,))
             actions, probs = x[2], x[3]
@@ -161,16 +250,14 @@ class CriticRNN(nn.Module):
             c = jnp.einsum("tnea,nah->tneh", jax.nn.one_hot(actions, A).reshape(T_, N, C_ // N, A), W)
             own = jnp.einsum("tnea,nah->tneh", probs.reshape(T_, N, C_ // N, A), W)
             ea = nn.relu((c.sum(1, keepdims=True) - c + own + bias).reshape(T_, C_, H2))
-            hidden, embedding = ScannedRNN()(hidden, (jnp.concatenate([es, ea], -1), dones))
+            hidden, embedding = run_rnn(self, hidden, (jnp.concatenate([es, ea], -1), dones))
             critic = nn.relu(nn.Dense(self.config["GRU_HIDDEN_DIM"], kernel_init=orthogonal(2), bias_init=constant(0.0))(embedding))
             return hidden, jnp.squeeze(nn.Dense(1, kernel_init=orthogonal(1.0), bias_init=constant(0.0))(critic), axis=-1)
-        embedding = nn.Dense(
-            self.config["FC_DIM_SIZE"], kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0)
-        )(world_state)
+        embedding = world_dense(self, self.config["FC_DIM_SIZE"], world_state)
         embedding = nn.relu(embedding)
         
         rnn_in = (embedding, dones)
-        hidden, embedding = ScannedRNN()(hidden, rnn_in)
+        hidden, embedding = run_rnn(self, hidden, rnn_in)
         
         critic = nn.Dense(self.config["GRU_HIDDEN_DIM"], kernel_init=orthogonal(2), bias_init=constant(0.0))(
             embedding
@@ -187,6 +274,7 @@ class CriticRNN(nn.Module):
         # tokens with weights from local-observation embeddings only (feed-forward, as in our SMAX port); its attention
         # defines relevance. V_i(s, a^{-i}) = head on the recurrent world-state trunk with its own attention (a_i never enters).
         actions, obs = x[2], x[3]
+        own = [lbf_own_feat(obs, *self.config["LBF_DIMS"])] if self.config.get("CRITIC_FEAT") else []
         nfa = self.config.get("PRD_OBS_NFA", 0)  # LBF: positions and levels / 10 (as in EntityRewardNet), action mask as is
         if nfa:  # raw LBF coordinates (up to ~20) made the initial attention nearly one-hot (entropy 0.31 / 0.11 of uniform at
             obs = obs.at[..., :nfa].multiply(0.1)  # N = 8 / 16 vs 0.999 / 0.993 scaled); the paper's tanh embeddings start near uniform
@@ -207,7 +295,7 @@ class CriticRNN(nn.Module):
         pool = lambda w, v4: jnp.einsum("teij,tjef->tief", w, v4).reshape(T_, C_, -1)
         loo = pool(attend("attn_v", embedding), tok4)
         eo = nn.relu(nn.Dense(self.config["FC_DIM_SIZE"], kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0),
-                              name="emb_q")(obs))  # local observation of each agent
+                              name="emb_q")(jnp.concatenate([obs] + own, -1)))  # local observation of each agent
         tq = nn.relu(nn.Dense(self.config["FC_DIM_SIZE"], kernel_init=orthogonal(np.sqrt(2)), bias_init=constant(0.0),
                               name="tok_q")(jnp.concatenate([eo, a1h], -1)))
         wq = attend("attn_q", eo)
@@ -250,6 +338,11 @@ def lbf_feat_bin(x, nF, nA, G=None):
     parts = [b(jnp.abs(fo[..., :2] - me).sum(-1)) * fp, fo[..., 2:3] / 4.0, fp, b(jnp.abs(ag[..., 1:, :2] - me).sum(-1)),
              ag[..., 1:, 2:3] / 4.0]
     return jnp.concatenate([z.reshape(z.shape[:-2] + (-1,)) for z in parts] + [ag[..., 0, 2:3] / 4.0, rest], -1)
+
+
+def lbf_own_feat(o, nF, nA, nAct):
+    """lbf_feat_bin of an observation, without the action one-hot that the reward models append."""
+    return lbf_feat_bin(jnp.concatenate([o, jnp.zeros(o.shape[:-1] + (nAct,))], -1), nF, nA)[..., :-nAct]
 
 
 def rm_feat(x, feat):
@@ -397,11 +490,28 @@ def make_train(config):
     assert not PRD or config.get("PRD_SPLIT", "reward") in ("reward", "return", "none")
     if PRD and config["ENV_NAME"] == "lbf":
         config["PRD_OBS_NFA"] = 3 * (config["ENV_KWARGS"]["num_food"] + env.num_agents)
+    if config.get("ACTOR_FEAT") or config.get("CRITIC_FEAT"):
+        config["LBF_DIMS"] = (config["ENV_KWARGS"]["num_food"], env.num_agents, config["N_ACTIONS"])
     base_env = env  # unwrapped env (LBF simulator counterfactuals)
     env = MPEWorldStateWrapper(env, (config["ENV_KWARGS"]["num_food"], env.num_agents, config["N_ACTIONS"])
                                if config.get("CRITIC_FEAT") == "bin" else (),
                                local=config.get("CRITIC_LOCAL", False))
     env = MPELogWrapper(env)
+
+    FAST = config.get("FAST", False)
+    CIRC = FAST and env.num_agents >= 16
+    assert not FAST or (config.get("LEAN") and not config.get("CRITIC_FEAT") and not config.get("CRITIC_LOCAL"))
+
+    def _lean_world_state(obs, cols):
+        """(--lean): the world state MPEWorldStateWrapper gives to columns cols (col = agent * E + env), rebuilt
+        from the stored observations. Stored, it repeats every observation N times (LBF N = 32: 13 GB per copy)."""
+        if env.local:
+            ws = obs[:, cols]
+        else:
+            nA_, E_ = env.num_agents, config["NUM_ENVS"]
+            src = ((cols[:, None] // E_ + jnp.arange(nA_)) % nA_) * E_ + cols[:, None] % E_  # own observation first
+            ws = obs[:, src].reshape(obs.shape[0], cols.shape[0], -1)
+        return jnp.concatenate([ws, lbf_own_feat(obs[:, cols], *env.critic_feat)], -1) if env.critic_feat else ws
 
     def linear_schedule(count):
         frac = (
@@ -485,7 +595,8 @@ def make_train(config):
                 elif _RB == "lidr":
                     reward_net = BaseLidrNet(nAc)
                 else:
-                    reward_net = STASOfficial(nAg, nAc, layers=config.get("RM_STAS_LAYERS", 3), max_len=config["NUM_STEPS"])
+                    reward_net = STASOfficial(nAg, nAc, layers=config.get("RM_STAS_LAYERS", 3), max_len=config["NUM_STEPS"],
+                                              ep_len=base_env.max_steps if FAST else 0)
             if config.get("CF_LEARNED", False):  # joint input: global view + every agent's action
                 rm_x0 = jnp.zeros((1, env.observation_space(env.agents[0]).shape[0] + 2 * env.num_agents * config["N_ACTIONS"]))
             if config.get("CF_MODEL") == "entity":
@@ -542,7 +653,9 @@ def make_train(config):
                     last_done[np.newaxis, :],
                 )
                 bval, qval, attn = None, None, None
-                if PRD:
+                if FAST:
+                    cr_hstate, value = hstates[1], None
+                elif PRD:
                     cr_hstate, value, bval, qval, attn = critic_network.apply(train_states[1].params, hstates[1], cr_in + (action, obs_batch[None]))
                     bval, qval, attn = bval.squeeze(0), qval.squeeze(0), attn.squeeze(0)
                 elif GPAE:
@@ -623,11 +736,11 @@ def make_train(config):
                     jnp.tile(done["__all__"], env.num_agents),
                     last_done,
                     action.squeeze(),
-                    value.squeeze(),
+                    None if FAST else value.squeeze(),
                     reward_batch,
                     log_prob.squeeze(),
                     obs_batch,
-                    world_state,
+                    None if config.get("LEAN") else world_state,
                     info,
                     bval,
                     qval,
@@ -640,6 +753,14 @@ def make_train(config):
             runner_state, traj_batch = jax.lax.scan(
                 _env_step, runner_state, None, config["NUM_STEPS"]
             )
+            if FAST:
+                _obs, _all = traj_batch.obs, jnp.arange(config["NUM_ACTORS"])
+                X_obs = obs_dft(_obs, env.num_agents) if CIRC else None
+                cr_h, *v_ = critic_network.apply(
+                    runner_state[0][1].params, initial_hstates[1], ((X_obs, None) if CIRC else _lean_world_state(_obs, _all), traj_batch.done)
+                    + ((traj_batch.action, _obs) if PRD else (traj_batch.action, traj_batch.info["pi_p"]) if GPAE else ()))
+                traj_batch = traj_batch._replace(**dict(zip(("value", "bvalue", "qvalue", "attn"), v_)))
+                runner_state = runner_state[:-2] + ((runner_state[-2][0], cr_h), runner_state[-1])
             
             # CALCULATE ADVANTAGE
             train_states, env_state, last_obs, last_done, hstates, rng = runner_state
@@ -698,13 +819,23 @@ def make_train(config):
                         dh = (r_team[..., None] - (probs * r_cf).sum(-1)).swapaxes(1, 2)              # (T, nA, E)
                         r_i = r_team[:, None] + beta * (dh - r_team[:, None])
                     elif _RB == "lidr":  # r_i = r + D_i, D_i = R(s, o_i, a_i) - max_a R(s, o_i, a)
-                        xl = jnp.concatenate([jnp.broadcast_to(s_g[:, :, None], o_j.shape[:3] + (s_g.shape[-1],)), o_j], -1)  # (T, E, nA, .)
+                        if config.get("LEAN"):
+                            # state instead of once per agent (LBF N = 32: the repeated input takes 29 GB)
+                            def lidr_q(p):
+                                d = [p["params"][f"Dense_{i}"] for i in range(3)]
+                                k, S_ = d[0]["kernel"], s_g.shape[-1]
+                                h = nn.relu((s_g @ k[:S_])[:, :, None] + o_j @ k[S_:] + d[0]["bias"])
+                                h = nn.relu(h @ d[1]["kernel"] + d[1]["bias"])
+                                return h @ d[2]["kernel"] + d[2]["bias"]
+                        else:
+                            xl = jnp.concatenate([jnp.broadcast_to(s_g[:, :, None], o_j.shape[:3] + (s_g.shape[-1],)), o_j], -1)  # (T, E, nA, .)
+                            lidr_q = lambda p: reward_net.apply(p, xl)
                         taken = lambda q: jnp.take_along_axis(q, a_j[..., None], -1)[..., 0]               # (T, E, nA)
-                        rm_team = lambda p: taken(reward_net.apply(p, xl)).mean(-1)
-                        rm_loss = lambda p: (jnp.square(taken(reward_net.apply(p, xl)) - r_team[..., None]) * nt[..., None]).sum() / (n_nt * nA)
+                        rm_team = lambda p: taken(lidr_q(p)).mean(-1)
+                        rm_loss = lambda p: (jnp.square(taken(lidr_q(p)) - r_team[..., None]) * nt[..., None]).sum() / (n_nt * nA)
                         r2 = 1.0 - rm_loss(rm_state.params) / jnp.maximum(sst, 1e-8)
                         beta = jnp.float32(1.0)
-                        q = reward_net.apply(rm_state.params, xl)
+                        q = lidr_q(rm_state.params)
                         dh = (taken(q) - q.max(-1)).swapaxes(1, 2)                                     # <= 0, (T, nA, E)
                         r_i = r_team[:, None] + beta * dh
                     else:
@@ -957,7 +1088,7 @@ def make_train(config):
             last_world_state = last_obs["world_state"].swapaxes(0,1)
             last_world_state = last_world_state.reshape((config["NUM_ACTORS"],-1))
             cr_in = (
-                last_world_state[None, :],
+                (obs_dft(batchify(last_obs, env.agents, config["NUM_ACTORS"])[None], env.num_agents), None) if CIRC else last_world_state[None, :],
                 last_done[np.newaxis, :],
             )
             if PRD:  # Q's lambda-return needs a joint action at s_T for its bootstrap: sample it from the current actor
@@ -1013,7 +1144,15 @@ def make_train(config):
             def _update_epoch(update_state, unused):
                 def _update_minbatch(train_states, batch_info):
                     actor_train_state, critic_train_state = train_states
+                    if config.get("LEAN"):
+                        batch_info, cols = batch_info
                     ac_init_hstate, cr_init_hstate, traj_batch, advantages, targets = batch_info
+                    if config.get("LEAN"):
+                        if CIRC and (PRD or GPAE):  # whole envs: only their observations
+                            ws_ = (X_obs[:, :, cols[:config["NUM_ENVS"] // config["NUM_MINIBATCHES"]]], None)
+                        else:
+                            ws_ = (X_obs, cols) if CIRC else _lean_world_state(obs_all, cols)
+                        traj_batch = traj_batch._replace(world_state=ws_)
 
                     def _actor_loss_fn(actor_params, init_hstate, traj_batch, gae):
                         # RERUN NETWORK
@@ -1111,6 +1250,7 @@ def make_train(config):
                     targets,
                     rng,
                 ) = update_state
+                obs_all = traj_batch.obs  # (T, NUM_ACTORS, F), agent-major columns; used by --lean only
                 rng, _rng = jax.random.split(rng)
 
                 init_hstates = jax.tree.map(lambda x: jnp.reshape(
@@ -1148,6 +1288,8 @@ def make_train(config):
                     shuffled_batch,
                 )
 
+                if config.get("LEAN"):
+                    minibatches = (minibatches, permutation.reshape(config["NUM_MINIBATCHES"], -1))
                 train_states, loss_info = jax.lax.scan(
                     _update_minbatch, train_states, minibatches
                 )

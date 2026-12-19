@@ -1,6 +1,4 @@
-"""Full measurement with the final setting (t25 + rep: --rm-beta 1 --rm-tfrac 0.25 --rm-replace, seeds 0-7, runs fin_*) against the
-team reward, the manuscript's DRD (t50 + mp, b1ann05_*) and the individual reward. Paired by seed, mean +- s.d. (ddof 1) and the
-number of seeds ahead. Prints what is missing. Run: python paper_kbs/scripts/kbs_fin_summary.py"""
+"""Full measurement with the final setting."""
 import glob, json, os
 import numpy as np
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "runs")
