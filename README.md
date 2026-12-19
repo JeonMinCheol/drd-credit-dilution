@@ -27,8 +27,8 @@ seeds given by `--seeds` in parallel.
 ## Training logs and saved actors
 The Zenodo record of this code also holds `drd-credit-dilution-results-v1.1.zip`: the training logs, the gradient Gram
 matrices of the diagnosis and the frozen actors that the scripts below read (2,109 files), and
-`drd-credit-dilution-addendum.zip`: the files added after v1.1 (the direction measurement and the LBF runs with the relational
-input in every method, with their scripts; see `ADDENDUM.md` inside). Unzip both at the repository root, the addendum last;
+`drd-credit-dilution-addendum.zip`: the results added after that archive (the Gram files of the direction measurement and the
+LBF runs with the relational input in every method; see `ADDENDUM.md` inside). Unzip both at the repository root;
 they fill `runs/smax/results` (with `results/params`) and `runs/mpe/results`. With them, every table and figure is rebuilt on a
 CPU, from `REP=1 python paper/scripts/agent_var_ci.py` in "Diagnosis on frozen actors" on; the training and diagnosis
 commands are needed only to produce these files again.
