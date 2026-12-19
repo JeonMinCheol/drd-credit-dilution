@@ -91,7 +91,7 @@ def table(caption, labels, blocks):
     out.append("  \\adjustbox{max width=\\linewidth}{\\begin{tabular}{@{}c@{}}")   # one scale for all blocks, each centred
     for i, (NS, body) in enumerate(blocks):
         out += ["  \\begin{tabular}{ll" + "c" * len(NS) + "}", "    \\toprule"] + body + \
-               ["    \\bottomrule", "  \\end{tabular}" + (" \\\\[8pt]" if i < len(blocks) - 1 else "")]
+               ["    \\bottomrule", "  \\end{tabular}" + (" \\\\ \\noalign{\\vskip 8pt}" if i < len(blocks) - 1 else "")]   # \\[8pt] is lost inside a row taller than the strut
     return "\n".join(out + ["  \\end{tabular}}", "\\end{table}"]) + "\n"
 
 
