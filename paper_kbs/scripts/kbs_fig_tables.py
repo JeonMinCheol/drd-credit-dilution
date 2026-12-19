@@ -128,7 +128,7 @@ U = np.array([5, 10, 20, 30])
 RMPAT = dict(drd="fin_{n}u", stas="stas1_{n}u", lidr="q_lidru{n}", dr="q_dru{n}")
 
 
-def lastq(pat, key):  # mean over the last quarter of training, then over the 8 seeds (as Table S2)
+def lastq(pat, key):  # mean over the last quarter of training, then over the 8 seeds (as Table S3)
     v = []
     for n in U:
         per = []
@@ -144,7 +144,7 @@ def lastq(pat, key):  # mean over the last quarter of training, then over the 8 
 PRM = json.load(open(f"{S}/rev_rm_params.json"))  # runs/smax/rev_rm_params.py (DRD and STAS counts equal Table S2)
 RM = {k: dict(r2=lastq(p, "diag_rm_r2"), corr=lastq(p, "diag_rm_corr"),
               prm=np.array([PRM[f"smacv2_{n}_units"][k] for n in U]) / 1e3) for k, p in RMPAT.items()}
-# Table S2 (kbs_fill_b1.py) takes these values from the same files and lastq; STAS, LIDR and Dr.ReinforceR are their 12-18 reruns
+# Table S3 (kbs_fill_b1.py) takes these values from the same files and lastq; STAS, LIDR and Dr.ReinforceR are their 12-18 reruns
 for k in RM:
     print(f"  {k:5s} R2 {np.round(RM[k]['r2'], 2)}  corr {np.round(RM[k]['corr'], 2)}  params(k) {np.round(RM[k]['prm'], 1)}")
 fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.2), gridspec_kw=dict(wspace=0.42))

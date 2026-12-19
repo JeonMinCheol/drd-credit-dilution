@@ -139,7 +139,7 @@ print("\n".join(body)); print("ablation: variant-seeds ahead of DRD =", ahead)
 
 # The SMAX, other-methods and MPE tables are written by kbs_tab_scores.py since 12-19 (merged supplementary tables).
 
-# Table S2: DRD reward-model R^2 and correlation with own damage (last quarter)
+# Table S3: DRD reward-model R^2 and correlation with own damage (last quarter)
 # seconds per update (fit + split) from the clean timing run on one GPU (12-17, runs/smax/rev_rm_cost_stas.py --one-call on the 64 server)
 COST = json.load(open(f"{S}/rev_rm_cost_stas_64_onecall.json"))
 p = f"{F}/tab_rmcost.tex"

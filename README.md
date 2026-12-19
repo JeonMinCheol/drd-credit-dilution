@@ -54,7 +54,7 @@ python run_mpe.py --env lbf --n 24 --seeds 0 --steps 1e7 --envs 128 --lbf-reward
 
 ## Main results (Section 6.2 "Experimental results")
 Table 3 (final scores on every benchmark), Fig. 2 (comparison with credit-assignment methods as the team grows), Fig. 3 (training
-curves at the largest team), Fig. 4 (training as the team grows) and Supplementary Tables S6 and S7 and Fig. S2. Seeds 0 to 7; SMAX with
+curves at the largest team), Fig. 4 (training as the team grows) and Supplementary Tables S7 and S8 and Fig. S2. Seeds 0 to 7; SMAX with
 N = 5, 10, 20, 30 units, MPE spread with N = 3, 6, 12, 24, 32 agents, LBF with N = 8, 16, 24, 32 agents. Each command is the
 base command of its benchmark followed by the method's flags:
 
@@ -103,7 +103,7 @@ of runs at a tuned rate start with `tl_`; `paper_kbs/scripts/tuned.py` maps each
 - Decay start (Supplementary Fig. S3): seeds 8 to 11 on `smacv2_20_units`, `27m_vs_30m`, and LBF and MPE spread with 24 agents; the DRD
   command with `--rm-tfrac U0` for U0 = 0, 0.25, 0.5, 0.75, or without `--rm-tfrac` (start 1, no decay), and the team reward
   on the same seeds.
-- LBF input controls (Supplementary Table S8): DRD with absolute coordinates is the LBF DRD command without `--rm-feat bin`;
+- LBF input controls (Supplementary Table S9): DRD with absolute coordinates is the LBF DRD command without `--rm-feat bin`;
   the team reward with the relational input in the critic adds `--critic-feat bin` to the team-reward command. "All relational":
   the LBF command of the team reward, GPAE, PRD-MAPPO-shared or DRD plus `--actor-feat bin --critic-feat bin`, seeds 0 to 7, at the
   learning rates of Supplementary Table S2; `cd runs/mpe && python rel_summary.py` prints the comparison.
@@ -112,7 +112,7 @@ of runs at a tuned rate start with `tl_`; `paper_kbs/scripts/tuned.py` maps each
 
 ## Diagnosis on frozen actors
 Section 4 "Diagnosis of the Team-Reward Signal" (Table 2), Section 6.3 "Analysis" and Supplementary Section S2
-"Diagnosis details" (Supplementary Tables S4 and S5).
+"Diagnosis details" (Supplementary Tables S4 to S6).
 
 **Table 2a** (SMAX 20 units, team reward, seeds 0 to 7): 512 environments with `--envs 512 --steps 4e7` (the same number of
 updates as 128 environments); the restricted rows add `--actor-frac 0.25` or `--critic-frac 0.25`; the individual reward is
@@ -150,12 +150,12 @@ mkdir -p paper_kbs/figdata
 python -c "import json,csv; d=json.load(open('paper/generated/agent_var_ci_rep.json')); w=csv.writer(open('paper_kbs/figdata/panel_a_snr_raw.csv','w')); w.writerow(['N','actor','checkpoint','discount','signal','snr','snr_lo','snr_hi']); [w.writerow(k.split('|')+[v['snr']]+v['snr_ci']) for k,v in d.items() if k.count('|')==4]"
 ```
 
-**Direction** (Supplementary Table S10), for the 5- and 10-unit actors above: the SNR command with
+**Direction** (Supplementary Table S5), for the 5- and 10-unit actors above: the SNR command with
 `--gram-out results/gram_ip_<tag>_c{C}_rep.npz --out results/gref_ip_<tag>_c{C}_rep.json`, which also stores the products of the
 team-GAE and DRD-GAE group gradients (`xgram_team_gae_lrd_gae`); then `cd runs/smax && python ip_summary.py` writes
 `results/gref_ip_summary.json`.
 
-**Full PPO update** (Supplementary Table S5; actors 3 and 4 are `q_fullteam20_s{0,1}`), for S = 0, 1 and C = 1, 2, 3:
+**Full PPO update** (Supplementary Table S6; actors 3 and 4 are `q_fullteam20_s{0,1}`), for S = 0, 1 and C = 1, 2, 3:
 ```
 python gref_smax.py --map smacv2_20_units --state results/params/q_fullteam20_s{S}_s{S}_c{C}_state.msgpack <common> \
     --ref-chunks 182 --dtheta 64 --dtheta-eval 512 --gram-out results/gram_fullteam20_s{S}_c{C}_dual_rep.npz \
@@ -169,7 +169,7 @@ python diag_reduce.py results/gram_fullteam20_s{S}_c{C}_dual_rep --dtheta result
   training (`diag_rm_r2`, `diag_rm_corr`, averaged over the last quarter). Time per update:
   `python rev_rm_cost_stas.py --out results/rev_rm_cost_stas_64.json` (DRD and STAS timed in one process on one GPU).
   Parameter counts: `JAX_PLATFORMS=cpu python rev_rm_params.py --out results/rev_rm_params.json`.
-- Own-action part of the fitted split (Supplementary Table S9): collect batches of each 10M-step team-reward actor (actors
+- Own-action part of the fitted split (Supplementary Table S10): collect batches of each 10M-step team-reward actor (actors
   0 to 3 as above; actors 4 to 7 are further runs of the `q_ckteamB` command with `--out results/rev_ckteam{N}_s{S}.json`) and
   refit DRD's reward model offline on actor a, evaluated on actor a+1, for the pairs (0,1), (2,3), (4,5), (6,7):
   ```
@@ -193,13 +193,13 @@ whose cells `kbs_fill_b1.py` and `kbs_tab_update_rep.py` rewrite.
 | `kbs_fig_curves.py` | Fig. 3 (training curves at the largest team) |
 | `kbs_fig_scale.py` | Fig. 4 (training as the team grows), Supplementary Fig. S2 (training needed to reach the team reward's final score) |
 | `kbs_fill_b1.py` | Table 4 (maps with fixed unit types), Table 5 (ablations), Supplementary Table S3 (reward models of DRD and STAS) |
-| `kbs_tab_scores.py` | Supplementary Tables S6 (final scores) and S7 (paired differences); reads the runs as `kbs_tab_main.py` does |
-| `kbs_tab_lbfctrl.py` | Supplementary Table S8 (input and critic controls in LBF) |
-| `kbs_tab_ident.py` | Supplementary Table S9 (own-action part of the split) |
-| `kbs_tab_ip.py` | Supplementary Table S10 (direction of the DRD GAE gradient; reads `runs/smax/results/gref_ip_summary.json`) |
+| `kbs_tab_scores.py` | Supplementary Tables S7 (final scores) and S8 (paired differences); reads the runs as `kbs_tab_main.py` does |
+| `kbs_tab_lbfctrl.py` | Supplementary Table S9 (input and critic controls in LBF) |
+| `kbs_tab_ident.py` | Supplementary Table S10 (own-action part of the split) |
+| `kbs_tab_ip.py` | Supplementary Table S5 (direction of the DRD GAE gradient; reads `runs/smax/results/gref_ip_summary.json`) |
 | `kbs_snr_actor.py`, `kbs_snr_matched.py` | Supplementary Table S4 (SNR of every actor and the mean over actors), the SNR slopes and the matched win rate (Supplementary Section S2) |
 | `kbs_fig1.py` | Fig. 1 (reads `paper_kbs/figdata/fig1_smax_per_seed.json`, written by `kbs_final_numbers.py`, and the SNR file above) |
-| `kbs_tab_update_rep.py` | Supplementary Table S5 (full PPO update) |
+| `kbs_tab_update_rep.py` | Supplementary Table S6 (full PPO update) |
 | `kbs_fig_sens.py`, `kbs_tab_sens.py` | Supplementary Fig. S3 (decay start) and its values |
 | `kbs_final_numbers.py`, `kbs_fin_summary.py` | paired differences quoted in the text |
 | `kbs_tab_diag.py` | Table 2 (win rates under the batch controls and variance shares; prints the values) |

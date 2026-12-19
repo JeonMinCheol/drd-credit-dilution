@@ -2,7 +2,7 @@
 (DRD: RewardNet on obs + one-hot action; LIDR: RewardNet(n_out = |A|) on world state + obs; Dr.Reinforce: JointRewardNet on
 world state and joint action; STAS: STASOfficial with 1 layer, as in rev_rm_cost_stas.py) and counts its parameters. No
 training and no timing, so it runs on CPU: JAX_PLATFORMS=cpu python rev_rm_params.py --out results/rev_rm_params.json.
-Self-check: the DRD and STAS counts must equal those of rev_rm_cost_stas_64.json (Table S2)."""
+Self-check: the DRD and STAS counts must equal those of rev_rm_cost_stas_64.json (Table S3)."""
 import argparse
 import json
 import os
