@@ -26,8 +26,10 @@ seeds given by `--seeds` in parallel.
 
 ## Training logs and saved actors
 The Zenodo record of this code also holds `drd-credit-dilution-results-v1.1.zip`: the training logs, the gradient Gram
-matrices of the diagnosis and the frozen actors that the scripts below read (2,066 files). Unzip it at the repository root;
-it fills `runs/smax/results` (with `results/params`) and `runs/mpe/results`. With it, every table and figure is rebuilt on a
+matrices of the diagnosis and the frozen actors that the scripts below read (2,109 files), and
+`drd-credit-dilution-addendum.zip`: the files added after v1.1 (the direction measurement and the LBF runs with the relational
+input in every method, with their scripts; see `ADDENDUM.md` inside). Unzip both at the repository root, the addendum last;
+they fill `runs/smax/results` (with `results/params`) and `runs/mpe/results`. With them, every table and figure is rebuilt on a
 CPU, from `REP=1 python paper/scripts/agent_var_ci.py` in "Diagnosis on frozen actors" on; the training and diagnosis
 commands are needed only to produce these files again.
 
@@ -102,7 +104,9 @@ of runs at a tuned rate start with `tl_`; `paper_kbs/scripts/tuned.py` maps each
   command with `--rm-tfrac U0` for U0 = 0, 0.25, 0.5, 0.75, or without `--rm-tfrac` (start 1, no decay), and the team reward
   on the same seeds.
 - LBF input controls (Supplementary Table S8): DRD with absolute coordinates is the LBF DRD command without `--rm-feat bin`;
-  the team reward with the relational input in the critic adds `--critic-feat bin` to the team-reward command.
+  the team reward with the relational input in the critic adds `--critic-feat bin` to the team-reward command. "All relational":
+  the LBF command of the team reward, GPAE, PRD-MAPPO-shared or DRD plus `--actor-feat bin --critic-feat bin`, seeds 0 to 7, at the
+  learning rates of Supplementary Table S2; `cd runs/mpe && python rel_summary.py` prints the comparison.
 - Other settings for the team reward (Supplementary Section S1): `--value-norm --ent 0.01`, or `--official-hp` (networks and
   PPO settings of the official GPAE code).
 
@@ -146,6 +150,11 @@ mkdir -p paper_kbs/figdata
 python -c "import json,csv; d=json.load(open('paper/generated/agent_var_ci_rep.json')); w=csv.writer(open('paper_kbs/figdata/panel_a_snr_raw.csv','w')); w.writerow(['N','actor','checkpoint','discount','signal','snr','snr_lo','snr_hi']); [w.writerow(k.split('|')+[v['snr']]+v['snr_ci']) for k,v in d.items() if k.count('|')==4]"
 ```
 
+**Direction** (Supplementary Table S10), for the 5- and 10-unit actors above: the SNR command with
+`--gram-out results/gram_ip_<tag>_c{C}_rep.npz --out results/gref_ip_<tag>_c{C}_rep.json`, which also stores the products of the
+team-GAE and DRD-GAE group gradients (`xgram_team_gae_lrd_gae`); then `cd runs/smax && python ip_summary.py` writes
+`results/gref_ip_summary.json`.
+
 **Full PPO update** (Supplementary Table S5; actors 3 and 4 are `q_fullteam20_s{0,1}`), for S = 0, 1 and C = 1, 2, 3:
 ```
 python gref_smax.py --map smacv2_20_units --state results/params/q_fullteam20_s{S}_s{S}_c{C}_state.msgpack <common> \
@@ -187,6 +196,7 @@ whose cells `kbs_fill_b1.py` and `kbs_tab_update_rep.py` rewrite.
 | `kbs_tab_scores.py` | Supplementary Tables S6 (final scores) and S7 (paired differences); reads the runs as `kbs_tab_main.py` does |
 | `kbs_tab_lbfctrl.py` | Supplementary Table S8 (input and critic controls in LBF) |
 | `kbs_tab_ident.py` | Supplementary Table S9 (own-action part of the split) |
+| `kbs_tab_ip.py` | Supplementary Table S10 (direction of the DRD GAE gradient; reads `runs/smax/results/gref_ip_summary.json`) |
 | `kbs_snr_actor.py`, `kbs_snr_matched.py` | Supplementary Table S4 (SNR of every actor and the mean over actors), the SNR slopes and the matched win rate (Supplementary Section S2) |
 | `kbs_fig1.py` | Fig. 1 (reads `paper_kbs/figdata/fig1_smax_per_seed.json`, written by `kbs_final_numbers.py`, and the SNR file above) |
 | `kbs_tab_update_rep.py` | Supplementary Table S5 (full PPO update) |

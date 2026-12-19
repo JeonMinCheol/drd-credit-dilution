@@ -427,7 +427,10 @@ def main():
             sig = [(nm, GX, CX) for nm, GX, CX in zip(NAMES, GEd, CEd) if GX is not None]
             np.savez(path, groups_per_chunk=G, m=m, n_batch=n, ref_gram=gram(ref_g, ref_g),
                      **{f"gram_{nm}": gram(GX, GX) for nm, GX, _ in sig}, **{f"cross_{nm}": gram(GX, ref_g) for nm, GX, _ in sig},
-                     **{f"contrib_{nm}": CX for nm, _, CX in sig})
+                     **{f"contrib_{nm}": CX for nm, _, CX in sig},
+
+                     **({"xgram_team_gae_lrd_gae": gram(GEd[NAMES.index("team_gae")], GEd[NAMES.index("lrd_gae")])}
+                        if GEd[NAMES.index("team_gae")] is not None and GEd[NAMES.index("lrd_gae")] is not None else {}))
             print(f"saved Grams to {path} [{time.time() - t0:.0f}s]", flush=True)
         out["ref_agreement" + sfx] = float(ra @ rb / np.linalg.norm(ra) / np.linalg.norm(rb))
         out["ref_snr" + sfx] = float("nan") if ref_g is None else float(ra @ rb / max(((ref_g[:h_] - ra) ** 2).sum() / (h_ - 1) / h_, 1e-300))
