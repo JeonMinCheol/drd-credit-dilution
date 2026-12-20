@@ -87,7 +87,7 @@ sp, axs = plt.subplots(1, 3, figsize=(6.8, 2.0), sharey=True,
 for ax, bench in zip(axs, ORDER):
     r = [(n, f) for b, n, f in rows if b == bench and f is not None]   # sizes where DRD ends above the team reward, as the old table
     x = np.arange(len(r))
-    ax.bar(x, [100 * f for _, f in r], width=0.6, color=C["team"], zorder=2)
+    ax.bar(x, [100 * f for _, f in r], width=0.6, color="#6aa0e2", zorder=2)  # the team-reward blue of Fig. 2 at 70% (a lighter tint)
     for xi, (n, f) in zip(x, r):
         ax.text(xi, 100 * f + 2, f"\u00d7{1 / f:.1f}", ha="center", va="bottom", fontsize=6.5, color=INK)
     ax.set_xticks(x, [str(n) for n, _ in r])

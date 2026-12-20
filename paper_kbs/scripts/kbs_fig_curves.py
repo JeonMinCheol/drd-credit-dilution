@@ -58,6 +58,7 @@ PANELS = [  # (y label, steps per update, {method: (files, metric key, divisor)}
         "dr": ([f"{M}/lbf32_rev_base_dr_bin_s{s}.json" for s in range(8)], "returns", 100),
         "prd": ([f"{M}/lbf32_prds_s100_s{s}.json" for s in range(8)], "returns", 100)}),
 ]
+PANELS = [PANELS[0], PANELS[2], PANELS[1]]  # drawn as SMAX, LBF, MPE spread: the column order of Table 2
 
 fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.25))
 for ax, (ylab, spu, runs) in zip(axes, PANELS):

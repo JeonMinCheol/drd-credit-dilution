@@ -46,13 +46,16 @@ lines = [r"\begin{table}[t]", r"\centering\small",
          r" and by its own action, in percent, for the two team-reward actors at each team size and the pooled value of"
          r" \cref{tab:diag}b, with 95\% bootstrap intervals over the 256 states of each actor.}",
          r"\label{tab:app-diagci}", r"\setlength{\tabcolsep}{4pt}",
-         r"\adjustbox{max width=\linewidth}{\begin{tabular}{@{}rl ccc ccc@{}}", r"\toprule",
+         r"\adjustbox{max width=\linewidth}{\begin{tabular}{@{}lr ccc ccc@{}}", r"\toprule",
          r"& & \multicolumn{3}{c}{Teammates' actions} & \multicolumn{3}{c}{Own action} \\",
          r"\cmidrule(lr){3-5}\cmidrule(l){6-8}",
-         r"$N$ & Steps & Actor 1 & Actor 2 & Pooled & Actor 1 & Actor 2 & Pooled \\", r"\midrule"]
-for n, steps, per, (pm, pci) in rows:
-    lines.append(f"{n} & {steps} & " + " & ".join([cell(*per[0], 0), cell(*per[1], 0), cell(pm, pci, 0),
-                                                       cell(*per[0], 1), cell(*per[1], 1), cell(pm, pci, 1)]) + r" \\")
+         r"Steps & $N$ & Actor 1 & Actor 2 & Pooled & Actor 1 & Actor 2 & Pooled \\", r"\midrule"]
+for k, block in enumerate(("5M", "10M")):  # grouped by checkpoint: the step count once per block, then N
+    if k:
+        lines.append(r"\midrule")
+    for i, (n, steps, per, (pm, pci)) in enumerate(r for r in rows if r[1] == block):
+        lines.append(("" if i else steps) + f" & {n} & " + " & ".join([cell(*per[0], 0), cell(*per[1], 0), cell(pm, pci, 0),
+                                                                        cell(*per[0], 1), cell(*per[1], 1), cell(pm, pci, 1)]) + r" \\")
 lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table}", ""]
 open(OUT, "w").write("\n".join(lines))
 for n, steps, per, (pm, pci) in rows:

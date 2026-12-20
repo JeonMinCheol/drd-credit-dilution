@@ -40,7 +40,9 @@ def pdiff(a, b, dec):
     if not (full(a) and full(b)):
         return T
     x = np.array([a[s] - b[s] for s in range(8)])
-    return f"${x.mean():+.{dec}f} \\pm {x.std(ddof=1):.{dec}f}$"
+    m = f"{x.mean():+.{dec}f}"
+    m = m[1:] if float(m) == 0 else m  # a mean that rounds to zero is written without a sign (no "-0.0")
+    return f"${m} \\pm {x.std(ddof=1):.{dec}f}$"
 
 
 def m3(d, dec=3):
@@ -130,7 +132,7 @@ open(f"{F}/tab_ablation.tex", "w").write("\n".join([
     "  the critic. Each column pair gives the score and its difference from \\lrd{} (mean $\\pm$ s.d. over 8 seeds); win",
     "  and collection rates in \\%." + cap_ahead + " Team reward: $\\beta=0$ in \\cref{eq:lrd}. State shaping: the state part paid as potential-based shaping. "
     "Teammates' shares kept: reward $r_t+\\beta(N-1)d^i_t$. IPPO critic: a critic on each agent's",
-    "  own observation.}",
+    "  own observation, as in independent PPO (IPPO).}",
     "  \\label{tab:ablation}\\label{tab:share-parts}\\label{tab:fixedbeta}", "  \\footnotesize", "  \\setlength{\\tabcolsep}{4pt}",
     "  \\adjustbox{max width=\\linewidth}{\\begin{tabular}{ll cc cc cc}", "    \\toprule",
     "    & & \\multicolumn{2}{c}{SMAX, 20 units} & \\multicolumn{2}{c}{LBF, 24 agents} & \\multicolumn{2}{c}{MPE spread, 24 agents} \\\\",

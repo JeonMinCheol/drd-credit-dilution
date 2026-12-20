@@ -21,7 +21,7 @@ def share(Vs, j):  # Vs: list of (states, F, 4, 4) -> (3,) source shares of the 
 
 
 rng = np.random.default_rng(0)
-rows = []
+cell = {}  # (steps, n) -> row cells; computed in the original order so the bootstrap draws stay the same
 for n in (5, 10, 20, 30):
     for c, steps in ((1, "5M"), (3, "10M")):
         if not all(os.path.exists(path(n, s, c, "npz")) for s in (0, 1)):
@@ -38,8 +38,14 @@ for n in (5, 10, 20, 30):
             bt = np.stack([share([V[rng.integers(0, len(V), len(V))] for V in Vs], j) for _ in range(B)])
             lo, hi = np.percentile(bt, [2.5, 97.5], axis=0)
             cells += [f"{100 * m[x]:.0f} [{100 * lo[x]:.0f}, {100 * hi[x]:.0f}]" for x in range(3)]
-        rows.append(f"{n} & {steps} & " + " & ".join(cells) + r" \\")
-        print(rows[-1])
+        cell[steps, n] = " & ".join(cells)
+        print(n, steps, cell[steps, n])
+rows = []  # grouped by checkpoint: the step count once per block, then N
+for steps in ("5M", "10M"):
+    ns = [n for (st, n) in cell if st == steps]
+    rows += [("" if i else steps) + f" & {n} & " + cell[steps, n] + r" \\" for i, n in enumerate(ns)]
+    rows.append(r"\midrule")
+rows.pop()
 
 lines = [r"\begin{table}[t]", r"\centering\small",
          r"\caption{Sources of the randomness after the step (\cref{tab:diag}b, rest): share of $\mathrm{Var}[G\mid s,\mathbf a]$ that"
@@ -48,9 +54,9 @@ lines = [r"\begin{table}[t]", r"\centering\small",
          r" pooled at each team size and checkpoint, 256 states each, with 95\% bootstrap intervals over states. Shares are total"
          r" effects, so they can sum to more than 100\%.}",
          r"\label{tab:app-crn}", r"\setlength{\tabcolsep}{3pt}", r"\footnotesize",
-         r"\adjustbox{max width=\linewidth}{\begin{tabular}{@{}rl ccc ccc@{}}", r"\toprule",
+         r"\adjustbox{max width=\linewidth}{\begin{tabular}{@{}lr ccc ccc@{}}", r"\toprule",
          r"& & \multicolumn{3}{c}{Team return} & \multicolumn{3}{c}{Individual return} \\",
          r"\cmidrule(lr){3-5}\cmidrule(l){6-8}",
-         r"$N$ & Steps & Own later & Teammates' later & Environment & Own later & Teammates' later & Environment \\", r"\midrule",
+         r"Steps & $N$ & Own later & Teammates' later & Environment & Own later & Teammates' later & Environment \\", r"\midrule",
          *rows, r"\bottomrule", r"\end{tabular}}", r"\end{table}", ""]
 open(OUT, "w").write("\n".join(lines))
