@@ -82,7 +82,7 @@ for i, (b, title, NS) in enumerate(BENCH):
     for j, k in enumerate(BASE):
         pd[-1][1].append(row("Method $-$ team" if j == 0 else "", NAMES[k], [diff(x[k], x["team"], dec) for x in v]))
     ahead.append(all(V[b, NS[-1]]["drd"][s] > V[b, NS[-1]][k][s] for k in ["team"] + BASE for s in range(8)))
-assert all(ahead), "the caption says DRD is ahead of every method in every seed at the largest team"
+assert all(ahead), "the caption says DRD scores higher than every method in every seed at the largest team"
 
 
 def table(caption, labels, blocks):
@@ -99,11 +99,11 @@ open(f"{F}/tab_app_scores.tex", "w").write(table(
     "Final scores, mean $\\pm$ s.d. over 8 seeds: win rate in SMAX, collection rate in LBF and team return in MPE spread. Recovered: "
     "fraction of the gap between the team reward and the individual reward that \\lrd{} closes. MPE spread has no individual reward, "
     "because its team reward is not a sum of per-agent terms. In LBF only the reward models read the relational input of \\cref{sec:obs}; "
-    "PRD-MAPPO-shared has none and is marked raw (\\cref{app:baselines}).",
+    "PRD-MAPPO-shared has none and is marked raw.",
     ["tab:app-scores", "tab:smax", "tab:baselines", "tab:lbf"], sc))
 open(f"{F}/tab_app_paired.tex", "w").write(table(
     "Paired differences in final score (\\cref{tab:app-scores}), mean $\\pm$ s.d. over 8 seeds. At the largest team of each benchmark "
-    "\\lrd{} is ahead of every method in every seed.",
+    "\\lrd{} scores higher than every method in every seed.",
     ["tab:app-paired", "tab:app-baselines", "tab:mpe", "tab:largest"], pd))
 print("\n".join(x for _, blk in sc + pd for x in blk))
 print("wrote floats/tab_app_scores.tex and tab_app_paired.tex")

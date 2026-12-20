@@ -38,7 +38,7 @@ V = {n: dict(team=ps(f"lbf{n}_team_s100*.json"), drd=ps(f"fin_lbf{n}_s*.json"), 
              cf=ps(f"lbf{n}_teamcf_s100*.json"), it=ps(f"ippo_team_lbf{n}_s*.json"), id=ps(f"tl_abl_ippo_lbf{n}_s*.json"),
              rt=ps(f"lbf{n}_rel_team_s[0-7].json"), rg=ps(f"tl_lbf{n}_rel_gpae_s[0-7].json"), rp=ps(f"lbf{n}_rel_prds_s[0-7].json"),
              rd=ps(f"tl_lbf{n}_rel_drd_s[0-7].json")) for n in NS}
-assert all(V[n]["id"][s] > V[n]["it"][s] for n in NS for s in range(8))  # caption: DRD ahead in every seed with the IPPO critic
+assert all(V[n]["id"][s] > V[n]["it"][s] for n in NS for s in range(8))  # caption: DRD scores higher in every seed with the IPPO critic
 mean = lambda d: np.mean(list(d.values()))  # noqa: E731
 
 
@@ -84,7 +84,7 @@ open(f"{D}/floats/tab_app_lbfctrl.tex", "w").write("\n".join([
     "  and \\lrd{} the relational input. Absolute coordinates: \\lrd{} with the grid coordinates in place of the relational input;",
     "  relational critic: the team reward with the relational input added to the critic's input; IPPO critic: a critic on each agent's",
     "  own observation; all relational: the relational input in the actor and critic of the team reward, GPAE, PRD-MAPPO-shared and \\lrd{}, on seeds 0 to 7. Each reward keeps",
-    "  its learning rate of \\cref{tab:app-lr}. With the IPPO critic, \\lrd{} is ahead of the team",
+    "  its learning rate of \\cref{tab:app-lr}. With the IPPO critic, \\lrd{} scores higher than the team",
     "  reward in every seed at every team size.}",
     "  \\label{tab:app-lbfctrl}\\label{tab:app-ippo}", "  \\footnotesize", "  \\setlength{\\tabcolsep}{4pt}",
     "  \\adjustbox{max width=\\linewidth}{\\begin{tabular}{llcccc}", "    \\toprule",

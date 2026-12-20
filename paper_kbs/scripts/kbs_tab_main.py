@@ -1,4 +1,4 @@
-"""Table 3 of the KBS manuscript."""
+"""Table 2 of the KBS manuscript."""
 import glob
 import json
 import os
@@ -82,7 +82,7 @@ for name, k in METHODS:
 tex = [
     "\\begin{table*}[!t]", "  \\centering",
     "  \\caption{Final scores on every benchmark: win rate in SMAX, collection rate in LBF and team return in MPE spread, mean over 8",
-    "  seeds. Bold marks the best method in each column. Standard deviations and paired differences are in",
+    "  seeds. Bold marks the highest mean in each column; with 8 LBF agents and 6 MPE spread agents, \\lrd{} and STAS are within one standard deviation of their paired difference. Standard deviations and paired differences are in",
     "  \\cref{tab:app-scores,tab:app-paired}.}",
     "  \\label{tab:main}", "  \\footnotesize", "  \\setlength{\\tabcolsep}{3pt}",
     "  \\adjustbox{max width=\\linewidth}{\\begin{tabular}{l cccc cccc ccccc}", "    \\toprule",

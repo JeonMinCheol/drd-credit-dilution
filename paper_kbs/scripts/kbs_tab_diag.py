@@ -1,4 +1,4 @@
-"""Values of Table 2."""
+"""Values of Table 1."""
 import json
 import os
 

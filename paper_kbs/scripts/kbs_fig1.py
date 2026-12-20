@@ -57,11 +57,12 @@ ax1.set_title("(a) SMAX, fixed training budget", fontsize=8, color=INK, loc="lef
 ax1.grid(axis="y", color=GRID, lw=0.6)
 
 N3 = [5, 10, 20, 30]
-for sig, k, lab in (("team_gae", "team", "team reward"), ("lrd_gae", "drd", r"DRD GAE ($\beta=1$)")):
+for sig, k, lab in (("team_gae", "team", "team GAE"), ("lrd_gae", "drd", r"DRD GAE ($\beta=1$)")):
     st = [snr_stats(sig, n) for n in N3]
     m = np.array([x[0] for x in st])
     err = np.array([[x[0] - x[1] for x in st], [x[2] - x[0] for x in st]])
-    ax2.errorbar(N3, m, yerr=err, color=C[k], lw=1.5, marker=MK[k], ms=4.5, capsize=2, label=lab, mec="white", mew=0.7)
+
+    ax2.errorbar(N3, m, yerr=err, color=C[k], lw=1.5, ls="--", marker=MK[k], ms=4.5, capsize=2, label=lab, mfc="white", mec=C[k], mew=1.0)
     ax2.annotate(lab, (N3[-1], m[-1]), xytext=(5, 0), textcoords="offset points", color=INK2, fontsize=7, va="center")
 ax2.set_yscale("log")
 ax2.set_xticks(N3)

@@ -901,6 +901,8 @@ def make_train(config):
                     r_i = r_team[:, None] + beta * (nA * dh - dh.sum(1, keepdims=True))   # mean over agents == team reward
                     if config.get("RM_REPLACE", False):
                         r_i = (1.0 - beta) * r_team[:, None] + beta * nA * dh
+                    if config.get("RM_KEEPTEAM", False):
+                        r_i = r_team[:, None] + beta * (nA - 1) * dh
                     r_i = jnp.where(nt[:, None] > 0, r_i, r_team[:, None])
                     if config.get("CF_EVENT_GATE", False):  # ablation: same zero-reward gate as for counterfactual credit
                         r_i = jnp.where(jnp.abs(r_team[:, None]) > 1e-8, r_i, r_team[:, None])

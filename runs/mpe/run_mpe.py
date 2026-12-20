@@ -44,6 +44,8 @@ p.add_argument("--rm-base", choices=["dr", "lidr", "stas"], default=None, help="
 p.add_argument("--rm-stas-layers", type=int, default=3, help="--rm-base stas: temporal encoder layers (official default 3; 3 layers with the official dropout 0.5 did not train here, R^2 ~ 0)")
 p.add_argument("--rm-stas-mb", type=int, default=32, help="--rm-base stas: environments per STAS reward-model minibatch (official: 256 trajectories of 25 steps)")
 p.add_argument("--rm-replace", action="store_true", help="with --lrd: DRD reward (1-beta) r + beta N d_i (final setting with --rm-beta 1 --rm-tfrac 0.25)")
+p.add_argument("--rm-keepteam", action="store_true", help="control (as in SMAX): r + beta (N-1) d_i, the own-share weight of DRD "
+               "with the full team reward kept (teammates' shares and the rest are not removed)")
 p.add_argument("--rm-actcenter", action="store_true", help="--lrd additive: credit d_i(a_i) - sum_a pi(a|o_i) d_i(a)")
 p.add_argument("--rm-headroom", type=float, default=None, help="--lrd --env lbf: beta *= clip((1 - batch collection rate) / TAU, 0, 1)")
 p.add_argument("--rm-tfrac", type=float, default=None, help="--lrd additive: second factor of beta, clip((1 - u) / (1 - U0), 0, 1) with u = update / updates done before this update (paper: min{1, 2(1 - p)} for U0 = 0.5): 1 until fraction U0 of training, then linear, 0 at the end of training")
@@ -156,6 +158,8 @@ if args.rm_replace:
     if not args.lrd or args.cf_learned or args.rm_base:
         p.error("--rm-replace needs additive --lrd (no --cf-learned/--rm-base)")
     config["RM_REPLACE"] = True
+if args.rm_keepteam:
+    config["RM_KEEPTEAM"] = True
 if args.rm_stateonly:
     config["RM_STATEONLY"] = True
 if args.rm_pbstate:

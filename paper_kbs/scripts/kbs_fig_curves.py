@@ -41,7 +41,7 @@ PANELS = [  # (y label, steps per update, {method: (files, metric key, divisor)}
         "lidr": ([f"{S}/q_lidru30_s{s}.json" for s in range(8)], "win_rate", 1),
         "dr": ([f"{S}/q_dru30_s{s}.json" for s in range(8)], "win_rate", 1),
         "prd": ([f"{S}/prds30_s{s}.json" for s in range(8)], "win_rate", 1)}),
-    ("team return", 16 * 128, {   # MPE spread with 32 agents, the largest team of Table 3 (12-04)
+    ("team return", 16 * 128, {   # MPE spread with 32 agents, the largest team of Table 2 (12-04)
         "team": ([f"{M}/spread32_team_s{t}.json" for t in ("0123", "4567")], "returns", 32),
         "drd": ([f"{M}/fin_mpe32_s{t}.json" for t in (0, 4)], "returns", 32),
         "stas": ([f"{M}/spread32_stas1_s{t}.json" for t in ("01", "23", "45", "67")], "returns", 32),
@@ -49,7 +49,7 @@ PANELS = [  # (y label, steps per update, {method: (files, metric key, divisor)}
         "lidr": ([f"{M}/spread32_lidr_s{t}.json" for t in ("01", "23", "45", "67")], "returns", 32),
         "dr": ([f"{M}/spread32_dr_s{t}.json" for t in ("01", "23", "45", "67")], "returns", 32),
         "prd": ([f"{M}/spread32_prds_s{t}.json" for t in ("01", "23", "45", "67")], "returns", 32)}),
-    ("collection rate", 128 * 128, {   # LBF with 32 agents, the largest team of Table 3 (12-04)
+    ("collection rate", 128 * 128, {   # LBF with 32 agents, the largest team of Table 2 (12-04)
         "team": ([f"{M}/lbf32_team_s100_s{s}.json" for s in range(8)], "returns", 100),
         "drd": ([f"{M}/fin_lbf32_s{s}.json" for s in range(8)], "returns", 100),
         "stas": ([f"{M}/lbf32_stas1_s{s}.json" for s in range(8)], "returns", 100),

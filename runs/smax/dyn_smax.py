@@ -69,6 +69,8 @@ p.add_argument("--rm-pbstate", action="store_true", help="--lrd additive: own-ac
 p.add_argument("--rm-actcenter", action="store_true", help="--lrd additive: credit d_i(a_i) - sum_a pi(a|o_i) d_i(a), the share with its state part under the policy removed")
 p.add_argument("--rm-switch", type=float, default=None, help="--lrd ablation: beta = 0 from this fraction of the updates on")
 p.add_argument("--rm-replace", action="store_true", help="with --lrd: DRD reward (1-beta) r + beta N d_i (final setting with --rm-beta 1 --rm-tfrac 0.25)")
+p.add_argument("--rm-keepteam", action="store_true", help="control: r + beta (N-1) d_i, the own-share weight of DRD "
+               "with the full team reward kept (teammates' shares and the rest are not removed)")
 p.add_argument("--const-lr", action="store_true", help="ablation: no learning-rate annealing")
 p.add_argument("--rm-beta", type=float, default=None, help="fixed beta for --lrd (default: clip(R^2, 0, 1))")
 p.add_argument("--rm-headroom", type=float, default=None, help="--lrd: beta *= clip((1 - batch win rate) / TAU, 0, 1)")
@@ -120,6 +122,8 @@ if args.rm_switch is not None:
     config["RM_SWITCH"] = args.rm_switch
 if args.rm_replace:
     config["RM_REPLACE"] = True
+if args.rm_keepteam:
+    config["RM_KEEPTEAM"] = True
 if args.const_lr:
     config["ANNEAL_LR"] = False
 if args.rm_tfrac is not None:  # key only set when on

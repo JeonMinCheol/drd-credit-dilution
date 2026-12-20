@@ -826,6 +826,8 @@ def make_train(config):
                     r_i = r_team[:, None] + beta * (nA * dh - dh.sum(1, keepdims=True))   # mean over agents == team reward
                     if config.get("RM_REPLACE", False):
                         r_i = (1.0 - beta) * r_team[:, None] + beta * nA * dh
+                    if config.get("RM_KEEPTEAM", False):
+                        r_i = r_team[:, None] + beta * (nA - 1) * dh
                 r_i = jnp.where(nt[:, None] > 0, r_i, r_team[:, None])
                 traj_batch = traj_batch._replace(reward=r_i.reshape(traj_batch.reward.shape))
                 od = traj_batch.info["oracle_d"].reshape(-1, nA, E_)

@@ -76,7 +76,7 @@ TEAM = {n: ps(team_files(n)) for n in (5, 10, 20, 30)}
 DRD = {n: ps(s8(f"fin_{n}u")) for n in (5, 10, 20, 30)}
 assert all(full(v) for v in list(TEAM.values()) + list(DRD.values()))
 
-# Table 5: maps with fixed unit types, written in full
+# Supplementary Table S13: maps with fixed unit types, written in full
 MAPS = (("3m", "3m", "3m          "), ("8m", "8m", "8m          "), ("10m_vs_11m", "10m", "10m\\_vs\\_11m"), ("25m", "25m", "25m         "),
         ("27m_vs_30m", "27m", "27m\\_vs\\_30m"))
 body = []
@@ -92,7 +92,7 @@ open(f"{F}/tab_std.tex", "w").write("\n".join([
     ["    \\bottomrule", "  \\end{tabular}}", "\\end{table}"]) + "\n")
 print("\n".join(body))
 
-# Table 8: ablations at SMAX 20 units, LBF 24 and MPE spread 24 (variant - DRD), written in full (12-06: three benchmarks)
+# Table 3: ablations at SMAX 20 units, LBF 24 and MPE spread 24 (variant - DRD), written in full (12-06: three benchmarks)
 gm = lambda p: sorted(glob.glob(f"{M}/{p}"))  # noqa: E731
 REF = {"smax": DRD[20], "lbf": ps(gm("fin_lbf24_s*.json")), "mpe": ps(gm("fin_mpe24_s*.json"))}
 TEAMB = {"smax": TEAM[20], "lbf": ps(gm("lbf24_team_s100*.json")), "mpe": ps(gm("spread24_team*.json"), 24)}
@@ -101,6 +101,7 @@ ABL = [("Reference", "Team reward", TEAMB), ("", "\\lrd{}", REF),
        ("Share", "Own-action part only", {"smax": ps(s8("fin_abl_actc20")), "lbf": ps(gm("fin_abl_actc_lbf24_s*.json")), "mpe": ps(gm("fin_abl_actc_mpe24_s*.json"))}),
        ("", "State part only", {"smax": ps(s8("fin_abl_so20")), "lbf": ps(gm("fin_abl_so_lbf24_s*.json")), "mpe": ps(gm("fin_abl_so_mpe24_s*.json"))}),
        ("", "Own-action part + state shaping", {"smax": ps(s8("fin_abl_pb20")), "lbf": ps(gm("fin_abl_pb_lbf24_s*.json")), "mpe": ps(gm("fin_abl_pb_mpe24_s*.json"))}),
+       ("", "Teammates' shares kept", {"smax": ps(s8("fin_abl_keep20")), "lbf": ps(gm("tl_abl_keep_lbf24_s*.json")), "mpe": ps(gm("fin_abl_keep_mpe24_s*.json"))}),
        ("Critic", "IPPO critic, team reward", {"smax": ps(s8("ippo_team_smacv2_20_units")), "lbf": ps(gm("ippo_team_lbf24_s*.json")), "mpe": ps(gm("ippo_team_mpe24_s*.json"))}),
        ("", "IPPO critic, \\lrd{}", {"smax": ps(s8("fin_abl_ippo20")), "lbf": ps(gm("fin_abl_ippo_lbf24_s*.json")), "mpe": ps(gm("fin_abl_ippo_mpe24_s*.json"))})]
 DEC = {"smax": 1, "lbf": 1, "mpe": 1}   # 12-08: SMAX and LBF rates in %
@@ -125,9 +126,10 @@ for gi, (grp, lab, vals) in enumerate(ABL):
 cap_ahead = " No variant is ahead of \\lrd{} in any seed." if ahead == 0 else ""
 open(f"{F}/tab_ablation.tex", "w").write("\n".join([
     "\\begin{table*}[!htbp]", "  \\centering",
-    "  \\caption{Ablations at 20 units in SMAX and with 24 agents in LBF and MPE spread: parts of the share and",
-    "  the critic. Each pair of columns gives the score and its difference from \\lrd{} (mean $\\pm$ s.d. over 8 seeds); win rate",
-    "  and collection rate in \\%." + cap_ahead + " Team reward: $\\beta=0$ in \\cref{eq:lrd}. State shaping: the state part paid as potential-based shaping. IPPO critic: a critic on each agent's",
+    "  \\caption{Ablations at 20 units in SMAX and 24 agents in LBF and MPE spread: parts of the share and",
+    "  the critic. Each column pair gives the score and its difference from \\lrd{} (mean $\\pm$ s.d. over 8 seeds); win",
+    "  and collection rates in \\%." + cap_ahead + " Team reward: $\\beta=0$ in \\cref{eq:lrd}. State shaping: the state part paid as potential-based shaping. "
+    "Teammates' shares kept: reward $r_t+\\beta(N-1)d^i_t$. IPPO critic: a critic on each agent's",
     "  own observation.}",
     "  \\label{tab:ablation}\\label{tab:share-parts}\\label{tab:fixedbeta}", "  \\footnotesize", "  \\setlength{\\tabcolsep}{4pt}",
     "  \\adjustbox{max width=\\linewidth}{\\begin{tabular}{ll cc cc cc}", "    \\toprule",
